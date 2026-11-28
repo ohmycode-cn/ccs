@@ -10,12 +10,12 @@
 # * Description:
 # *   A quick edit/compile helper for a single C/C++ source file, or for
 # *   a small set of files. The output binary is always `pubbin` ("Public
-# *   Binary"), written to `bin/` at the project root. The script never
-# *   creates `bin/` itself: if the directory is absent, compilation is
-# *   skipped. ANSI highlighting is disabled by default so that logs stay
-# *   traceable. To keep the calling shell clean, everything runs in a
-# *   subshell, and the script always ends with `exit 0`, no matter
-# *   whether the compiled program succeeds.
+# *   Binary"), written to `bin/ccs/` at the project root; logs go to
+# *   `log/ccs/`. The script never creates these directories: if one is
+# *   absent, you must create it manually. ANSI highlighting is disabled
+# *   by default so that logs stay traceable. To keep the calling shell
+# *   clean, everything runs in a subshell, and the script always ends
+# *   with `exit 0`, no matter whether the compiled program succeeds.
 # *****************************************************************************
 
 # Compile C source files with the selected compiler and run the resulting binary.
@@ -25,24 +25,58 @@ if [[ "${0}" != "${BASH_SOURCE[0]}" ]]; then
 	return 1 &>/dev/null
 fi
 
+################################################################################
+# __START:
+# SCOPE DESCRIPTION:
+# Define readonly constants
+
+__NULL__="null"
+__OFF__="off"
+__ON__="on"
+__OK__="ok"
+__NO__="no"
+readonly __NULL__
+readonly __OFF__
+readonly __ON__
+readonly __OK__
+readonly __NO__
+
+# __ENDOF;
+################################################################################
+
+################################################################################
+# __START:
+# SCOPE DESCRIPTION:
+# Define key flag constant
+
 __BIN_NAME__="pubbin"
-__BIN_DIR__="bin"
+__BIN_DIR__="bin/ccs"
+__LOG_DIR__="log/ccs"
 __SRC_FILES__=()
 __PARSE_STATUS__=1
-__EDIT_FILE__="nof"
-__STATIC_LINK__="off"
-__EDIT_MODE__="off"
+__EDIT_FILE__="${__NULL__}"
+__STATIC_LINK__="${__OFF__}"
+__EDIT_MODE__="${__OFF__}"
+__COMPILE_ENABLED__="${__ON__}"
 __C_STD__="c23"
 __COMPILER__="clang"
+__EDITOR__="nvim"
 __CMP_LIST__=(
 	"clang"
 	"clang++"
 	"g++"
 	"gcc"
+	"cc"
 )
+__CONF_FILE__="$(pwd)/ccs/config/bash/runc.sh.conf"
+__COUNT_FILE__="$(pwd)/ccs/track/bash/count.ini"
 
-###############################################################################
+# __ENDOF;
+################################################################################
+
+################################################################################
 # __START:
+# SCOPE DESCRIPTION:
 # ANSI highlight constant value definition zone
 # Define: 
 # reset, black, red, green, yellow, blue, purple, cyan, white
@@ -76,16 +110,17 @@ readonly __CYAN__
 readonly __WHITE__
 
 # __ENDOF;
-###############################################################################
+################################################################################
 
-##############################################################################
-#__START:
-#Define: constant -> message levels
-#        INFO, ERROR, DONE, PANIC
+################################################################################
+# __START:
+# SCOPE DESCRIPTION:
+# Define: constant -> message levels
+#         INFO, WARN, ERROR, DONE, PANIC, CONTINUE
 
-#IO Stream controller
-__IO_LOG_FILE__="$(pwd)/iofile.txt"
-__IO_LOG_ENABLED__="false"
+# IO Stream controller
+__IO_LOG_FILE__="$(pwd)/${__LOG_DIR__}/iofile.txt"
+__IO_LOG_ENABLED__="${__OFF__}"
 
 #######################################
 # Emit an INFO-level message with optional ANSI coloring and log-file write.
@@ -95,25 +130,27 @@ __IO_LOG_ENABLED__="false"
 #   __GREEN__
 #   __CYAN__
 #   __RESET__
+#   __ON__
+#   __OFF__
 # Arguments:
 #   $@: --color, --stder, --msgio <text>
 # Outputs:
 #   Writes "INFO : <text>" to stdout, or to stderr with --stder.
-#   Appends a plain line to $__IO_LOG_FILE__ when $__IO_LOG_ENABLED__ is "true".
+#   Appends a plain line to $__IO_LOG_FILE__ when $__IO_LOG_ENABLED__ is "on".
 #######################################
 function io_info() {
-	local color="false"
-	local stder="false"
+	local color="${__OFF__}"
+	local stder="${__OFF__}"
 	local msgio=""
 	while (( $# > 0 )); do
 		case "${1}" in
 			--color)
 				shift
-				color="true"
+				color="${__ON__}"
 				;;
 			--stder)
 				shift
-				stder="true"
+				stder="${__ON__}"
 				;;
 			--msgio)
 				shift
@@ -131,13 +168,13 @@ function io_info() {
 	local pfx_bc=""
 	local set_re=""
 
-	if [[ "true" == "${color}" ]]; then
+	if [[ "${__ON__}" == "${color}" ]]; then
 		pfx_hc="${__GREEN__}"
 		pfx_bc="${__CYAN__}"
 		set_re="${__RESET__}"
 	fi
 
-	if [[ "false" == "${stder}" ]]; then
+	if [[ "${__OFF__}" == "${stder}" ]]; then
 		# io out -> stdout
 		echo -e "${pfx_hc}INFO ${set_re}: ${pfx_bc}${msgio}${set_re}"
 	else
@@ -145,8 +182,73 @@ function io_info() {
 		echo -e "${pfx_hc}INFO ${set_re}: ${pfx_bc}${msgio}${set_re}" >&2
 	fi
 
-	if [[ "true" == "${__IO_LOG_ENABLED__}" ]]; then
+	if [[ "${__ON__}" == "${__IO_LOG_ENABLED__}" ]]; then
 		echo -e "INFO : ${msgio}" >> "${__IO_LOG_FILE__}"
+	fi
+}
+
+#######################################
+# Emit a WARN-level message with optional ANSI coloring and log-file write.
+# Globals:
+#   __IO_LOG_ENABLED__
+#   __IO_LOG_FILE__
+#   __YELLOW__
+#   __WHITE__
+#   __RESET__
+#   __ON__
+#   __OFF__
+# Arguments:
+#   $@: --color, --stder, --msgio <text>
+# Outputs:
+#   Writes "WARN : <text>" to stdout, or to stderr with --stder.
+#   Appends a plain line to $__IO_LOG_FILE__ when $__IO_LOG_ENABLED__ is "on".
+#######################################
+function io_warn() {
+	local color="${__OFF__}"
+	local stder="${__OFF__}"
+	local msgio=""
+	while (( $# > 0 )); do
+		case "${1}" in
+			--color)
+				shift
+				color="${__ON__}"
+				;;
+			--stder)
+				shift
+				stder="${__ON__}"
+				;;
+			--msgio)
+				shift
+				msgio="${1}"
+				shift
+				;;
+			*)
+				echo -e "Inner Error: Unknown parameter type '?' for '${1}'"
+				shift
+				;;
+		esac
+	done
+
+	local pfx_hc=""
+	local pfx_bc=""
+	local set_re=""
+
+	if [[ "${__ON__}" == "${color}" ]]; then
+		pfx_hc="${__YELLOW__}"
+		pfx_bc="${__YELLOW__}"
+		set_re="${__RESET__}"
+	fi
+
+	if [[ "${__OFF__}" == "${stder}" ]]; then
+		# io out -> stdout
+		echo -e "${pfx_hc}WARN ${set_re}: ${pfx_bc}${msgio}${set_re}"
+	else
+		# io out -> stderr
+		echo -e "${pfx_hc}WARN ${set_re}: ${pfx_bc}${msgio}${set_re}" >&2
+	fi
+
+	if [[ "${__ON__}" == "${__IO_LOG_ENABLED__}" ]]; then
+		echo -e "WARN : ${msgio}" >> "${__IO_LOG_FILE__}"
 	fi
 }
 
@@ -158,25 +260,27 @@ function io_info() {
 #   __RED__
 #   __YELLOW__
 #   __RESET__
+#   __ON__
+#   __OFF__
 # Arguments:
 #   $@: --color, --stder, --msgio <text>
 # Outputs:
 #   Writes "ERROR: <text>" to stdout, or to stderr with --stder.
-#   Appends a plain line to $__IO_LOG_FILE__ when $__IO_LOG_ENABLED__ is "true".
+#   Appends a plain line to $__IO_LOG_FILE__ when $__IO_LOG_ENABLED__ is "on".
 #######################################
 function io_error() {
-	local color="false"
-	local stder="false"
+	local color="${__OFF__}"
+	local stder="${__OFF__}"
 	local msgio=""
 	while (( $# > 0 )); do
 		case "${1}" in
 			--color)
 				shift
-				color="true"
+				color="${__ON__}"
 				;;
 			--stder)
 				shift
-				stder="true"
+				stder="${__ON__}"
 				;;
 			--msgio)
 				shift
@@ -194,13 +298,13 @@ function io_error() {
 	local pfx_bc=""
 	local set_re=""
 
-	if [[ "true" == "${color}" ]]; then
+	if [[ "${__ON__}" == "${color}" ]]; then
 		pfx_hc="${__RED__}"
 		pfx_bc="${__YELLOW__}"
 		set_re="${__RESET__}"
 	fi
 
-	if [[ "false" == "${stder}" ]]; then
+	if [[ "${__OFF__}" == "${stder}" ]]; then
 		# io out -> stdout
 		echo -e "${pfx_hc}ERROR${set_re}: ${pfx_bc}${msgio}${set_re}"
 	else
@@ -208,7 +312,7 @@ function io_error() {
 		echo -e "${pfx_hc}ERROR${set_re}: ${pfx_bc}${msgio}${set_re}" >&2
 	fi
 
-	if [[ "true" == "${__IO_LOG_ENABLED__}" ]]; then
+	if [[ "${__ON__}" == "${__IO_LOG_ENABLED__}" ]]; then
 		echo -e "ERROR: ${msgio}" >> "${__IO_LOG_FILE__}"
 	fi
 }
@@ -221,25 +325,27 @@ function io_error() {
 #   __PURPLE__
 #   __RED__
 #   __RESET__
+#   __ON__
+#   __OFF__
 # Arguments:
 #   $@: --color, --stder, --msgio <text>
 # Outputs:
 #   Writes "PANIC: <text>" to stdout, or to stderr with --stder.
-#   Appends a plain line to $__IO_LOG_FILE__ when $__IO_LOG_ENABLED__ is "true".
+#   Appends a plain line to $__IO_LOG_FILE__ when $__IO_LOG_ENABLED__ is "on".
 #######################################
 function io_panic() {
-	local color="false"
-	local stder="false"
+	local color="${__OFF__}"
+	local stder="${__OFF__}"
 	local msgio=""
 	while (( $# > 0 )); do
 		case "${1}" in
 			--color)
 				shift
-				color="true"
+				color="${__ON__}"
 				;;
 			--stder)
 				shift
-				stder="true"
+				stder="${__ON__}"
 				;;
 			--msgio)
 				shift
@@ -257,13 +363,13 @@ function io_panic() {
 	local pfx_bc=""
 	local set_re=""
 
-	if [[ "true" == "${color}" ]]; then
+	if [[ "${__ON__}" == "${color}" ]]; then
 		pfx_hc="${__PURPLE__}"
 		pfx_bc="${__RED__}"
 		set_re="${__RESET__}"
 	fi
 
-	if [[ "false" == "${stder}" ]]; then
+	if [[ "${__OFF__}" == "${stder}" ]]; then
 		# io out -> stdout
 		echo -e "${pfx_hc}PANIC${set_re}: ${pfx_bc}${msgio}${set_re}"
 	else
@@ -271,7 +377,7 @@ function io_panic() {
 		echo -e "${pfx_hc}PANIC${set_re}: ${pfx_bc}${msgio}${set_re}" >&2
 	fi
 
-	if [[ "true" == "${__IO_LOG_ENABLED__}" ]]; then
+	if [[ "${__ON__}" == "${__IO_LOG_ENABLED__}" ]]; then
 		echo -e "PANIC: ${msgio}" >> "${__IO_LOG_FILE__}"
 	fi
 }
@@ -284,25 +390,27 @@ function io_panic() {
 #   __BLUE__
 #   __GREEN__
 #   __RESET__
+#   __ON__
+#   __OFF__
 # Arguments:
 #   $@: --color, --stder, --msgio <text>
 # Outputs:
 #   Writes "DONE : <text>" to stdout, or to stderr with --stder.
-#   Appends a plain line to $__IO_LOG_FILE__ when $__IO_LOG_ENABLED__ is "true".
+#   Appends a plain line to $__IO_LOG_FILE__ when $__IO_LOG_ENABLED__ is "on".
 #######################################
 function io_done() {
-	local color="false"
-	local stder="false"
+	local color="${__OFF__}"
+	local stder="${__OFF__}"
 	local msgio=""
 	while (( $# > 0 )); do
 		case "${1}" in
 			--color)
 				shift
-				color="true"
+				color="${__ON__}"
 				;;
 			--stder)
 				shift
-				stder="true"
+				stder="${__ON__}"
 				;;
 			--msgio)
 				shift
@@ -320,13 +428,13 @@ function io_done() {
 	local pfx_bc=""
 	local set_re=""
 
-	if [[ "true" == "${color}" ]]; then
+	if [[ "${__ON__}" == "${color}" ]]; then
 		pfx_hc="${__BLUE__}"
 		pfx_bc="${__GREEN__}"
 		set_re="${__RESET__}"
 	fi
 
-	if [[ "false" == "${stder}" ]]; then
+	if [[ "${__OFF__}" == "${stder}" ]]; then
 		# io out -> stdout
 		echo -e "${pfx_hc}DONE ${set_re}: ${pfx_bc}${msgio}${set_re}"
 	else
@@ -334,7 +442,7 @@ function io_done() {
 		echo -e "${pfx_hc}DONE ${set_re}: ${pfx_bc}${msgio}${set_re}" >&2
 	fi
 
-	if [[ "true" == "${__IO_LOG_ENABLED__}" ]]; then
+	if [[ "${__ON__}" == "${__IO_LOG_ENABLED__}" ]]; then
 		echo -e "DONE : ${msgio}" >> "${__IO_LOG_FILE__}"
 	fi
 }
@@ -354,16 +462,18 @@ function io_done() {
 #   __CYAN__
 #   __WHITE__
 #   __RESET__
+#   __ON__
+#   __OFF__
 # Arguments:
 #   $@: --color [black|red|green|yellow|blue|purple|cyan|white],
 #       --stder, --msgio <text>
 # Outputs:
 #   Writes "       <text>" to stdout, or to stderr with --stder.
-#   Appends a plain line to $__IO_LOG_FILE__ when $__IO_LOG_ENABLED__ is "true".
+#   Appends a plain line to $__IO_LOG_FILE__ when $__IO_LOG_ENABLED__ is "on".
 #######################################
 function io_continue() {
-	local color="false"
-	local stder="false"
+	local color="${__OFF__}"
+	local stder="${__OFF__}"
 	local nasi_="none"
 	local msgio=""
 	while (( $# > 0 )); do
@@ -374,11 +484,11 @@ function io_continue() {
 					nasi_="${1}"
 				fi
 				shift
-				color="true"
+				color="${__ON__}"
 				;;
 			--stder)
 				shift
-				stder="true"
+				stder="${__ON__}"
 				;;
 			--msgio)
 				shift
@@ -395,7 +505,7 @@ function io_continue() {
 	local pfx_bc=""
 	local set_re=""
 
-	if [[ "true" == "${color}" ]]; then
+	if [[ "${__ON__}" == "${color}" ]]; then
 		set_re="${__RESET__}"
 		case "${nasi_}" in
 			"black")
@@ -428,7 +538,7 @@ function io_continue() {
 		esac
 	fi
 
-	if [[ "false" == "${stder}" ]]; then
+	if [[ "${__OFF__}" == "${stder}" ]]; then
 		# io out -> stdout
 		echo -e "       ${pfx_bc}${msgio}${set_re}"
 	else
@@ -436,26 +546,30 @@ function io_continue() {
 		echo -e "       ${pfx_bc}${msgio}${set_re}" >&2
 	fi
 
-	if [[ "true" == "${__IO_LOG_ENABLED__}" ]]; then
+	if [[ "${__ON__}" == "${__IO_LOG_ENABLED__}" ]]; then
 		echo -e "       ${msgio}" >> "${__IO_LOG_FILE__}"
 	fi
 }
+
+# __ENDOF;
+################################################################################
 
 #######################################
 # Emit a plain message line with optional purple ANSI coloring.
 # Globals:
 #   __PURPLE__
 #   __RESET__
+#   __ON__
 # Arguments:
-#   $1: "true" to colorize, any other value prints plain.
+#   $1: "on" to colorize, any other value prints plain.
 #   $2: message text.
 # Outputs:
-#   Writes "<text>" to stdout, purple when $1 is "true".
+#   Writes "<text>" to stdout, purple when $1 is "on".
 #######################################
 function ifmt() {
 	local color="${1}"
 	local msgio="${2}"
-	if [[ "true" == "${color}" ]]; then
+	if [[ "${__ON__}" == "${color}" ]]; then
 		echo -e "${__PURPLE__}${msgio}${__RESET__}"
 	else
 		echo -e "${msgio}"
@@ -467,6 +581,8 @@ function ifmt() {
 # Globals:
 #   __BIN_DIR__
 #   __BIN_NAME__
+#   __LOG_DIR__
+#   __ON__
 # Arguments:
 #   None
 # Outputs:
@@ -474,23 +590,148 @@ function ifmt() {
 #######################################
 function help_doc() {
 	io_info --color --msgio "WELCOME TO RUNC.SH HELP DOC"
-	local color="true"
+	local color="${__ON__}"
+
+	local flags=("Flags" "--compile, --cmp" "--Dbin" "--Dlog" "--edit, --e" "--file, --f" "--help" "--iofile, --iof" "--offcmp" "--static" "--std")
+	local opts=("Options" "clang|clang++|gcc|g++|cc" "<path>" "<path>" "[file]" "<src>..." "-" "-" "-" "on|off" "99|11|17|18|23")
+	local details=(
+		"Details"
+		"Select the compiler (default: clang)"
+		"Set the binary output dir (persisted, must exist)"
+		"Set the log dir (persisted, must exist)"
+		"Open [file] (or the first source) in the editor before build"
+		"Collect C source files to compile and run"
+		"Show this help document"
+		"Write a plain log to ${__LOG_DIR__}/iofile.txt"
+		"Suppress compilation (edit-only mode)"
+		"Toggle static linking (default: off)"
+		"Select the C standard (default: 23)"
+	)
+
+	local w1=0 w2=0 i len
+	for (( i = 0; i < ${#flags[@]}; i++ )); do
+		len="${#flags[i]}"
+		(( len > w1 )) && w1="${len}"
+		len="${#opts[i]}"
+		(( len > w2 )) && w2="${len}"
+	done
+	(( w1 += 1 ))
+	(( w2 += 1 ))
+
 	ifmt "${color}" ""
 	ifmt "${color}" "Usage: bash runc.sh [flag] (options)"
 	ifmt "${color}" ""
-	ifmt "${color}" "Flags:"
-	ifmt "${color}" "  --file, --f <src>...   Collect C source files to compile and run"
-	ifmt "${color}" "  --static on|off        Toggle static linking (default: off)"
-	ifmt "${color}" "  --std 99|11|17|18|23   Select the C standard (default: 23)"
-	ifmt "${color}" "  --compile, --cmp        Select the compiler: clang|clang++|gcc|g++ (default: clang)"
-	ifmt "${color}" "  --edit, --e [file]     Open [file] (or the first source) in nvim before build"
-	ifmt "${color}" "  --iofile, --iof        Write a plain log to ./iofile.txt"
-	ifmt "${color}" "  --help                 Show this help document"
+	for (( i = 0; i < ${#flags[@]}; i++ )); do
+		ifmt "${color}" "$(printf '%-*s%-*s%s' "${w1}" "${flags[i]}" "${w2}" "${opts[i]}" "${details[i]}")"
+	done
 	ifmt "${color}" ""
 	ifmt "${color}" "Example: bash runc.sh --file main.c --std 23 --edit main.c"
 	ifmt "${color}" ""
 	ifmt "${color}" "Output : ${__BIN_DIR__}/${__BIN_NAME__}"
-	ifmt "${color}" "Note   : ${__BIN_DIR__}/ must exist beforehand; the script never creates it"
+	ifmt "${color}" "Note   : ${__BIN_DIR__}/ and ${__LOG_DIR__}/ must be created manually; the script never creates them"
+}
+
+#######################################
+# Load persisted --Dbin/--Dlog overrides from the project config files.
+# Globals:
+#   __COUNT_FILE__
+#   __CONF_FILE__
+#   __BIN_DIR__
+#   __LOG_DIR__
+#   __IO_LOG_FILE__
+# Arguments:
+#   None
+# Outputs:
+#   Overrides __BIN_DIR__/__LOG_DIR__ when the matching flag in count.ini
+#   is 1 and runc.sh.conf stores a path, then recomputes $__IO_LOG_FILE__.
+#######################################
+function load_config() {
+	local d_bin_flag="0"
+	local d_log_flag="0"
+
+	if [[ -f "${__COUNT_FILE__}" ]]; then
+		while IFS='=' read -r k v; do
+			case "${k}" in
+				D_BIN)
+					d_bin_flag="${v}"
+					;;
+				D_LOG)
+					d_log_flag="${v}"
+					;;
+			esac
+		done < "${__COUNT_FILE__}"
+	fi
+
+	if [[ -f "${__CONF_FILE__}" ]]; then
+		while IFS='=' read -r k v; do
+			v="${v%\"}"
+			v="${v#\"}"
+			case "${k}" in
+				D_BIN)
+					if [[ "1" == "${d_bin_flag}" && -n "${v}" ]]; then
+						__BIN_DIR__="${v}"
+					fi
+					;;
+				D_LOG)
+					if [[ "1" == "${d_log_flag}" && -n "${v}" ]]; then
+						__LOG_DIR__="${v}"
+					fi
+					;;
+			esac
+		done < "${__CONF_FILE__}"
+	fi
+
+	if [[ "${__LOG_DIR__}" = /* ]]; then
+		__IO_LOG_FILE__="${__LOG_DIR__}/iofile.txt"
+	else
+		__IO_LOG_FILE__="$(pwd)/${__LOG_DIR__}/iofile.txt"
+	fi
+}
+
+#######################################
+# Persist the current --Dbin/--Dlog override into the project config files.
+# Globals:
+#   __COUNT_FILE__
+#   __CONF_FILE__
+#   __BIN_DIR__
+#   __LOG_DIR__
+# Arguments:
+#   $1: D_BIN or D_LOG, the key being set (its count.ini flag becomes 1).
+# Outputs:
+#   Creates ccs/config/bash/ and ccs/track/bash/ on demand, then writes
+#   count.ini (D_BIN/D_LOG flags) and runc.sh.conf (D_BIN/D_LOG paths).
+#######################################
+function save_config() {
+	local key="${1}"
+	local d_bin_flag="0"
+	local d_log_flag="0"
+
+	if [[ -f "${__COUNT_FILE__}" ]]; then
+		while IFS='=' read -r k v; do
+			case "${k}" in
+				D_BIN)
+					d_bin_flag="${v}"
+					;;
+				D_LOG)
+					d_log_flag="${v}"
+					;;
+			esac
+		done < "${__COUNT_FILE__}"
+	fi
+
+	case "${key}" in
+		D_BIN)
+			d_bin_flag="1"
+			;;
+		D_LOG)
+			d_log_flag="1"
+			;;
+	esac
+
+	mkdir -p "$(dirname "${__CONF_FILE__}")"
+	mkdir -p "$(dirname "${__COUNT_FILE__}")"
+	printf 'D_BIN=%s\nD_LOG=%s\n' "${d_bin_flag}" "${d_log_flag}" > "${__COUNT_FILE__}"
+	printf 'D_BIN="%s"\nD_LOG="%s"\n' "${__BIN_DIR__}" "${__LOG_DIR__}" > "${__CONF_FILE__}"
 }
 
 #######################################
@@ -503,11 +744,19 @@ function help_doc() {
 #   __COMPILER__
 #   __EDIT_MODE__
 #   __EDIT_FILE__
+#   __COMPILE_ENABLED__
 #   __IO_LOG_ENABLED__
 #   __IO_LOG_FILE__
+#   __LOG_DIR__
+#   __NULL__
+#   __OFF__
+#   __ON__
+#   __OK__
+#   __NO__
 # Arguments:
 #   $@: --file/--f <src>..., --static on|off, --std 99|11|17|18|23,
-#       --edit/--e (file), --iofile/--iof, --compile/--cmp (name)
+#       --edit/--e (file), --iofile/--iof, --compile/--cmp (name),
+#       --offcmp, --Dbin/--Dlog (path)
 # Outputs:
 #   Writes status and error messages to stdout.
 # Returns:
@@ -534,7 +783,7 @@ function parser() {
 					return 1
 				fi
 				shift
-				if [[ "${1}" != "on" && "${1}" != "off" ]]; then
+				if [[ "${1}" != "${__ON__}" && "${1}" != "${__OFF__}" ]]; then
 					io_error --color --msgio "--static ?, ?:{off/on}. But you provided ${1}"
 					return 1
 				else
@@ -565,7 +814,7 @@ function parser() {
 						"18")
 							__C_STD__="c18"
 							;;
-						"*")
+						*)
 							__C_STD__="c23"
 							;;
 						esac
@@ -577,11 +826,15 @@ function parser() {
 					shift
 					__EDIT_FILE__="${1}"
 				fi
-				__EDIT_MODE__="on"
+				__EDIT_MODE__="${__ON__}"
 				shift
 				;;
 			--iofile | --iof)
-				__IO_LOG_ENABLED__="true"
+				if [[ ! -d "${__LOG_DIR__}" ]]; then
+					io_panic --color --msgio "Directory '${__LOG_DIR__}' does not exist; you must create it manually"
+					return 1
+				fi
+				__IO_LOG_ENABLED__="${__ON__}"
 				echo "" > "${__IO_LOG_FILE__}" # clean last log.
 				shift
 				;;
@@ -595,7 +848,49 @@ function parser() {
 				if (( $# >= 2 )) && [[ "${2}" != -* ]]; then
 					shift
 					__COMPILER__="${1}"
+				else
+					io_warn --color --msgio "--cmp without a compiler name; the default compiler '${__COMPILER__}' is used and we take no responsibility"
 				fi
+				shift
+				;;
+			--offcmp)
+				__COMPILE_ENABLED__="${__OFF__}"
+				shift
+				;;
+			--Dbin)
+				if (( $# < 2 )) || [[ "${2}" == -* ]]; then
+					io_error --color --msgio "--Dbin ?, ?:{path}"
+					return 1
+				fi
+				shift
+				if [[ ! -d "${1}" ]]; then
+					io_panic --color --msgio "Directory '${1}' does not exist; you must create it manually"
+					return 1
+				fi
+				__BIN_DIR__="${1}"
+				save_config "D_BIN"
+				shift
+				;;
+			--Dlog)
+				if (( $# < 2 )) || [[ "${2}" == -* ]]; then
+					io_error --color --msgio "--Dlog ?, ?:{path}"
+					return 1
+				fi
+				shift
+				if [[ ! -d "${1}" ]]; then
+					io_panic --color --msgio "Directory '${1}' does not exist; you must create it manually"
+					return 1
+				fi
+				__LOG_DIR__="${1}"
+				if [[ "${__LOG_DIR__}" = /* ]]; then
+					__IO_LOG_FILE__="${__LOG_DIR__}/iofile.txt"
+				else
+					__IO_LOG_FILE__="$(pwd)/${__LOG_DIR__}/iofile.txt"
+				fi
+				if [[ "${__ON__}" == "${__IO_LOG_ENABLED__}" ]]; then
+					echo "" > "${__IO_LOG_FILE__}" # re-clean after log dir change
+				fi
+				save_config "D_LOG"
 				shift
 				;;
 			*)
@@ -605,14 +900,47 @@ function parser() {
 			;;
 	    esac
 	done
-	io_info --color --msgio "Current compiler: '${__COMPILER__}'"
-	io_done --color --msgio "edit file: ${__EDIT_FILE__}"
-	io_done --color --msgio "settings : {compilation-std:${__C_STD__}}"
-	if (( ${#__SRC_FILES__} == 0 )); then
+
+	if [[ "${__OFF__}" == "${__COMPILE_ENABLED__}" ]] && (( ${#__SRC_FILES__} > 0 )); then
+		io_panic --color --msgio "Conflicting parameter pattern: '--file <src>...' (compile mode) and '--offcmp' (suppress compile); choose one"
+		__PARSE_STATUS__=1
+		return 1
+	fi
+
+	if [[ "${__ON__}" == "${__COMPILE_ENABLED__}" ]] && (( ${#__SRC_FILES__} == 0 )); then
 		io_error --color --msgio "You must provide a compilable C file :( !"
 		__PARSE_STATUS__=1
 		return 1
 	fi
+
+	if [[ "${__ON__}" == "${__EDIT_MODE__}" ]]; then
+		if [[ "${__NULL__}" == "${__EDIT_FILE__}" ]]; then
+			if (( ${#__SRC_FILES__} == 0 )); then
+				io_error --color --msgio "--edit without <file> requires --file sources"
+				__PARSE_STATUS__=1
+				return 1
+			fi
+			io_warn --color --msgio "No file specified for --edit; defaulting to the first source file '${__SRC_FILES__[0]}'"
+			__EDIT_FILE__="${__SRC_FILES__[0]}"
+		elif [[ "${__ON__}" == "${__COMPILE_ENABLED__}" ]]; then
+			local flag_="${__NO__}"
+			for f in "${__SRC_FILES__[@]}"; do
+				if [[ "${__EDIT_FILE__}" == "${f}" ]]; then
+					flag_="${__OK__}"
+					break
+				fi
+			done
+			if [[ "${__NO__}" == "${flag_}" ]]; then
+				io_panic --color --msgio "Can't find file ${__EDIT_FILE__}"
+				return 1
+			fi
+		fi
+	fi
+
+	io_info --color --msgio "Current compiler: ${__COMPILER__}"
+	io_done --color --msgio "Compilation std : ${__C_STD__}"
+	io_done --color --msgio "Edit file       : ${__EDIT_FILE__}"
+
 	__PARSE_STATUS__=0
 }
 
@@ -628,47 +956,51 @@ function parser() {
 #   __EDIT_FILE__
 #   __COMPILER__
 #   __CMP_LIST__
+#   __EDITOR__
+#   __COMPILE_ENABLED__
+#   __OFF__
+#   __ON__
+#   __OK__
+#   __NO__
 # Arguments:
 #   None
 # Outputs:
 #   Writes progress messages and program output to stdout.
 #######################################
 function runc() {
-	io_info --color --msgio "Running compile ..."
-
 	local ret
 
-	if [[ "on" == "${__EDIT_MODE__}" && "nof" == "${__EDIT_FILE__}" ]]; then
-		nvim "${__SRC_FILES__[0]}"
-	elif [[ "on" == "${__EDIT_MODE__}" && "nof" != "${__EDIT_FILE__}" ]]; then
-		local flag_=1
-		for f in "${__SRC_FILES__[@]}"; do
-			if cmp -s "${__EDIT_FILE__}" "${f}"; then
-				flag_=0
-				nvim "${__EDIT_FILE__}"
-			fi
-		done
-		if [[ "1" == "${flag_}" ]]; then
-			io_panic --color --msgio "Can't find file ${__EDIT_FILE__}"
-			return 1
-		fi
+	if [[ "${__ON__}" == "${__EDIT_MODE__}" ]]; then
+		"${__EDITOR__}" "${__EDIT_FILE__}"
 	fi
 
-	local exec_cmp="false"
+	if [[ "${__OFF__}" == "${__COMPILE_ENABLED__}" ]]; then
+		io_warn --color --msgio "You suppressed the compiler from compiling files; if this is expected behavior, please ignore"
+		return 0
+	fi
+
+	io_info --color --msgio "Running compile ..."
+
+	if [[ ! -d "${__BIN_DIR__}" ]]; then
+		io_panic --color --msgio "Directory '${__BIN_DIR__}' does not exist; you must create it manually"
+		return 1
+	fi
+
+	local exec_cmp="${__NO__}"
 	for i in "${__CMP_LIST__[@]}"; do
 		if [[ "${i}" == "${__COMPILER__}" ]]; then
-			exec_cmp="true"
+			exec_cmp="${__OK__}"
 			break
 		fi
 	done
 
-	if [[ "false" == "${exec_cmp}" ]]; then
+	if [[ "${__NO__}" == "${exec_cmp}" ]]; then
 		io_panic --color --msgio "Unknown compiler '${__COMPILER__}' :( !"
 		io_continue --color --msgio "Run 'bash runc.sh --help' to get more help"
 		return 1
 	fi
 
-	if [[ "on" == "${__STATIC_LINK__}" ]]; then
+	if [[ "${__ON__}" == "${__STATIC_LINK__}" ]]; then
 		"${__COMPILER__}" -std="${__C_STD__}" -static "${__SRC_FILES__[@]}" -o "${__BIN_DIR__}/${__BIN_NAME__}"
 	else
 		"${__COMPILER__}" -std="${__C_STD__}" "${__SRC_FILES__[@]}" -o "${__BIN_DIR__}/${__BIN_NAME__}"
@@ -695,6 +1027,8 @@ function runc() {
 #   0 on success, 1 if argument parsing fails.
 #######################################
 function main() {
+	load_config
+
 	if (( $# == 0 )); then
 		io_panic --color --msgio "You must provide at least one parameter"
 		io_continue --color "red" --msgio "You can run 'bash runc.sh --help' to get more help"
