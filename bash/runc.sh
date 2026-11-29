@@ -123,365 +123,55 @@ __IO_LOG_FILE__="$(pwd)/${__LOG_DIR__}/iofile.txt"
 __IO_LOG_ENABLED__="${__OFF__}"
 
 #######################################
-# Emit an INFO-level message with optional ANSI coloring and log-file write.
+# Emit a level-tagged message with optional ANSI coloring and log-file write,
+# shared by every message level through the io_* wrappers.
 # Globals:
 #   __IO_LOG_ENABLED__
 #   __IO_LOG_FILE__
 #   __GREEN__
 #   __CYAN__
-#   __RESET__
-#   __ON__
-#   __OFF__
-# Arguments:
-#   $@: --color, --stder, --msgio <text>
-# Outputs:
-#   Writes "INFO : <text>" to stdout, or to stderr with --stder.
-#   Appends a plain line to $__IO_LOG_FILE__ when $__IO_LOG_ENABLED__ is "on".
-#######################################
-function io_info() {
-	local color="${__OFF__}"
-	local stder="${__OFF__}"
-	local msgio=""
-	while (( $# > 0 )); do
-		case "${1}" in
-			--color)
-				shift
-				color="${__ON__}"
-				;;
-			--stder)
-				shift
-				stder="${__ON__}"
-				;;
-			--msgio)
-				shift
-				msgio="${1}"
-				shift
-				;;
-			*)
-				echo -e "Inner Error: Unknown parameter type '?' for '${1}'"
-				shift
-				;;
-		esac
-	done
-
-	local pfx_hc=""
-	local pfx_bc=""
-	local set_re=""
-
-	if [[ "${__ON__}" == "${color}" ]]; then
-		pfx_hc="${__GREEN__}"
-		pfx_bc="${__CYAN__}"
-		set_re="${__RESET__}"
-	fi
-
-	if [[ "${__OFF__}" == "${stder}" ]]; then
-		# io out -> stdout
-		echo -e "${pfx_hc}INFO ${set_re}: ${pfx_bc}${msgio}${set_re}"
-	else
-		# io out -> stderr
-		echo -e "${pfx_hc}INFO ${set_re}: ${pfx_bc}${msgio}${set_re}" >&2
-	fi
-
-	if [[ "${__ON__}" == "${__IO_LOG_ENABLED__}" ]]; then
-		echo -e "INFO : ${msgio}" >> "${__IO_LOG_FILE__}"
-	fi
-}
-
-#######################################
-# Emit a WARN-level message with optional ANSI coloring and log-file write.
-# Globals:
-#   __IO_LOG_ENABLED__
-#   __IO_LOG_FILE__
-#   __YELLOW__
-#   __WHITE__
-#   __RESET__
-#   __ON__
-#   __OFF__
-# Arguments:
-#   $@: --color, --stder, --msgio <text>
-# Outputs:
-#   Writes "WARN : <text>" to stdout, or to stderr with --stder.
-#   Appends a plain line to $__IO_LOG_FILE__ when $__IO_LOG_ENABLED__ is "on".
-#######################################
-function io_warn() {
-	local color="${__OFF__}"
-	local stder="${__OFF__}"
-	local msgio=""
-	while (( $# > 0 )); do
-		case "${1}" in
-			--color)
-				shift
-				color="${__ON__}"
-				;;
-			--stder)
-				shift
-				stder="${__ON__}"
-				;;
-			--msgio)
-				shift
-				msgio="${1}"
-				shift
-				;;
-			*)
-				echo -e "Inner Error: Unknown parameter type '?' for '${1}'"
-				shift
-				;;
-		esac
-	done
-
-	local pfx_hc=""
-	local pfx_bc=""
-	local set_re=""
-
-	if [[ "${__ON__}" == "${color}" ]]; then
-		pfx_hc="${__YELLOW__}"
-		pfx_bc="${__YELLOW__}"
-		set_re="${__RESET__}"
-	fi
-
-	if [[ "${__OFF__}" == "${stder}" ]]; then
-		# io out -> stdout
-		echo -e "${pfx_hc}WARN ${set_re}: ${pfx_bc}${msgio}${set_re}"
-	else
-		# io out -> stderr
-		echo -e "${pfx_hc}WARN ${set_re}: ${pfx_bc}${msgio}${set_re}" >&2
-	fi
-
-	if [[ "${__ON__}" == "${__IO_LOG_ENABLED__}" ]]; then
-		echo -e "WARN : ${msgio}" >> "${__IO_LOG_FILE__}"
-	fi
-}
-
-#######################################
-# Emit an ERROR-level message with optional ANSI coloring and log-file write.
-# Globals:
-#   __IO_LOG_ENABLED__
-#   __IO_LOG_FILE__
 #   __RED__
 #   __YELLOW__
-#   __RESET__
-#   __ON__
-#   __OFF__
-# Arguments:
-#   $@: --color, --stder, --msgio <text>
-# Outputs:
-#   Writes "ERROR: <text>" to stdout, or to stderr with --stder.
-#   Appends a plain line to $__IO_LOG_FILE__ when $__IO_LOG_ENABLED__ is "on".
-#######################################
-function io_error() {
-	local color="${__OFF__}"
-	local stder="${__OFF__}"
-	local msgio=""
-	while (( $# > 0 )); do
-		case "${1}" in
-			--color)
-				shift
-				color="${__ON__}"
-				;;
-			--stder)
-				shift
-				stder="${__ON__}"
-				;;
-			--msgio)
-				shift
-				msgio="${1}"
-				shift
-				;;
-			*)
-				echo -e "Inner Error: Unknown parameter type '?' for '${1}'"
-				shift
-				;;
-		esac
-	done
-
-	local pfx_hc=""
-	local pfx_bc=""
-	local set_re=""
-
-	if [[ "${__ON__}" == "${color}" ]]; then
-		pfx_hc="${__RED__}"
-		pfx_bc="${__YELLOW__}"
-		set_re="${__RESET__}"
-	fi
-
-	if [[ "${__OFF__}" == "${stder}" ]]; then
-		# io out -> stdout
-		echo -e "${pfx_hc}ERROR${set_re}: ${pfx_bc}${msgio}${set_re}"
-	else
-		# io out -> stderr
-		echo -e "${pfx_hc}ERROR${set_re}: ${pfx_bc}${msgio}${set_re}" >&2
-	fi
-
-	if [[ "${__ON__}" == "${__IO_LOG_ENABLED__}" ]]; then
-		echo -e "ERROR: ${msgio}" >> "${__IO_LOG_FILE__}"
-	fi
-}
-
-#######################################
-# Emit a PANIC-level message with optional ANSI coloring and log-file write.
-# Globals:
-#   __IO_LOG_ENABLED__
-#   __IO_LOG_FILE__
 #   __PURPLE__
-#   __RED__
-#   __RESET__
-#   __ON__
-#   __OFF__
-# Arguments:
-#   $@: --color, --stder, --msgio <text>
-# Outputs:
-#   Writes "PANIC: <text>" to stdout, or to stderr with --stder.
-#   Appends a plain line to $__IO_LOG_FILE__ when $__IO_LOG_ENABLED__ is "on".
-#######################################
-function io_panic() {
-	local color="${__OFF__}"
-	local stder="${__OFF__}"
-	local msgio=""
-	while (( $# > 0 )); do
-		case "${1}" in
-			--color)
-				shift
-				color="${__ON__}"
-				;;
-			--stder)
-				shift
-				stder="${__ON__}"
-				;;
-			--msgio)
-				shift
-				msgio="${1}"
-				shift
-				;;
-			*)
-				echo -e "Inner Error: Unknown parameter type '?' for '${1}'"
-				shift
-				;;
-		esac
-	done
-
-	local pfx_hc=""
-	local pfx_bc=""
-	local set_re=""
-
-	if [[ "${__ON__}" == "${color}" ]]; then
-		pfx_hc="${__PURPLE__}"
-		pfx_bc="${__RED__}"
-		set_re="${__RESET__}"
-	fi
-
-	if [[ "${__OFF__}" == "${stder}" ]]; then
-		# io out -> stdout
-		echo -e "${pfx_hc}PANIC${set_re}: ${pfx_bc}${msgio}${set_re}"
-	else
-		# io out -> stderr
-		echo -e "${pfx_hc}PANIC${set_re}: ${pfx_bc}${msgio}${set_re}" >&2
-	fi
-
-	if [[ "${__ON__}" == "${__IO_LOG_ENABLED__}" ]]; then
-		echo -e "PANIC: ${msgio}" >> "${__IO_LOG_FILE__}"
-	fi
-}
-
-#######################################
-# Emit a DONE-level message with optional ANSI coloring and log-file write.
-# Globals:
-#   __IO_LOG_ENABLED__
-#   __IO_LOG_FILE__
 #   __BLUE__
-#   __GREEN__
-#   __RESET__
-#   __ON__
-#   __OFF__
-# Arguments:
-#   $@: --color, --stder, --msgio <text>
-# Outputs:
-#   Writes "DONE : <text>" to stdout, or to stderr with --stder.
-#   Appends a plain line to $__IO_LOG_FILE__ when $__IO_LOG_ENABLED__ is "on".
-#######################################
-function io_done() {
-	local color="${__OFF__}"
-	local stder="${__OFF__}"
-	local msgio=""
-	while (( $# > 0 )); do
-		case "${1}" in
-			--color)
-				shift
-				color="${__ON__}"
-				;;
-			--stder)
-				shift
-				stder="${__ON__}"
-				;;
-			--msgio)
-				shift
-				msgio="${1}"
-				shift
-				;;
-			*)
-				echo -e "Inner Error: Unknown parameter type '?' for '${1}'"
-				shift
-				;;
-		esac
-	done
-
-	local pfx_hc=""
-	local pfx_bc=""
-	local set_re=""
-
-	if [[ "${__ON__}" == "${color}" ]]; then
-		pfx_hc="${__BLUE__}"
-		pfx_bc="${__GREEN__}"
-		set_re="${__RESET__}"
-	fi
-
-	if [[ "${__OFF__}" == "${stder}" ]]; then
-		# io out -> stdout
-		echo -e "${pfx_hc}DONE ${set_re}: ${pfx_bc}${msgio}${set_re}"
-	else
-		# io out -> stderr
-		echo -e "${pfx_hc}DONE ${set_re}: ${pfx_bc}${msgio}${set_re}" >&2
-	fi
-
-	if [[ "${__ON__}" == "${__IO_LOG_ENABLED__}" ]]; then
-		echo -e "DONE : ${msgio}" >> "${__IO_LOG_FILE__}"
-	fi
-}
-
-#######################################
-# Emit a continuation message (indented, no level tag) with optional body
-# coloring and log-file write.
-# Globals:
-#   __IO_LOG_ENABLED__
-#   __IO_LOG_FILE__
 #   __BLACK__
-#   __RED__
-#   __GREEN__
-#   __YELLOW__
-#   __BLUE__
-#   __PURPLE__
-#   __CYAN__
 #   __WHITE__
 #   __RESET__
 #   __ON__
 #   __OFF__
 # Arguments:
-#   $@: --color [black|red|green|yellow|blue|purple|cyan|white],
+#   $@: --level <info|warn|error|panic|done|continue>, required.
+#       --color [black|red|green|yellow|blue|purple|cyan|white],
 #       --stder, --msgio <text>
 # Outputs:
-#   Writes "       <text>" to stdout, or to stderr with --stder.
-#   Appends a plain line to $__IO_LOG_FILE__ when $__IO_LOG_ENABLED__ is "on".
+#   Writes "<tag>: <text>" to stdout (or "       <text>" for continue),
+#   or to stderr with --stder. Appends a plain line to $__IO_LOG_FILE__
+#   when $__IO_LOG_ENABLED__ is "on".
+# Returns:
+#   0 on success, 1 on unknown level.
 #######################################
-function io_continue() {
+function outio() {
+	local level=""
 	local color="${__OFF__}"
 	local stder="${__OFF__}"
-	local nasi_="none"
+	local color_name=""
 	local msgio=""
+
 	while (( $# > 0 )); do
 		case "${1}" in
+			--level)
+				if (( $# < 2 )); then
+					echo -e "Inner Error: Missing level value for '--level'"
+					return 1
+				fi
+				shift
+				level="${1}"
+				shift
+				;;
 			--color)
 				if (( $# >= 2 )) && [[ "${2}" != -* ]]; then
 					shift
-					nasi_="${1}"
+					color_name="${1}"
 				fi
 				shift
 				color="${__ON__}"
@@ -502,34 +192,69 @@ function io_continue() {
 		esac
 	done
 
-	local pfx_bc=""
-	local set_re=""
+	local tag="" sep=": "
+	local pfx_hc="" pfx_bc=""
 
-	if [[ "${__ON__}" == "${color}" ]]; then
-		set_re="${__RESET__}"
-		case "${nasi_}" in
-			"black")
+	case "${level}" in
+		info)
+			tag="INFO "
+			pfx_hc="${__GREEN__}"
+			pfx_bc="${__CYAN__}"
+			;;
+		warn)
+			tag="WARN "
+			pfx_hc="${__YELLOW__}"
+			pfx_bc="${__YELLOW__}"
+			;;
+		error)
+			tag="ERROR"
+			pfx_hc="${__RED__}"
+			pfx_bc="${__YELLOW__}"
+			;;
+		panic)
+			tag="PANIC"
+			pfx_hc="${__PURPLE__}"
+			pfx_bc="${__RED__}"
+			;;
+		done)
+			tag="DONE "
+			pfx_hc="${__BLUE__}"
+			pfx_bc="${__GREEN__}"
+			;;
+		continue)
+			tag="       "
+			sep=""
+			;;
+		*)
+			echo -e "Inner Error: Unknown level '${level}'"
+			return 1
+			;;
+	esac
+
+	if [[ -n "${color_name}" ]]; then
+		case "${color_name}" in
+			black)
 				pfx_bc="${__BLACK__}"
 				;;
-			"red")
+			red)
 				pfx_bc="${__RED__}"
 				;;
-			"green")
+			green)
 				pfx_bc="${__GREEN__}"
 				;;
-			"yellow")
+			yellow)
 				pfx_bc="${__YELLOW__}"
 				;;
-			"blue")
+			blue)
 				pfx_bc="${__BLUE__}"
 				;;
-			"purple")
+			purple)
 				pfx_bc="${__PURPLE__}"
 				;;
-			"cyan")
+			cyan)
 				pfx_bc="${__CYAN__}"
 				;;
-			"white")
+			white)
 				pfx_bc="${__WHITE__}"
 				;;
 			*)
@@ -538,18 +263,71 @@ function io_continue() {
 		esac
 	fi
 
-	if [[ "${__OFF__}" == "${stder}" ]]; then
-		# io out -> stdout
-		echo -e "       ${pfx_bc}${msgio}${set_re}"
+	local set_re=""
+	if [[ "${__ON__}" == "${color}" ]]; then
+		set_re="${__RESET__}"
 	else
-		# io out -> stderr
-		echo -e "       ${pfx_bc}${msgio}${set_re}" >&2
+		pfx_hc=""
+		pfx_bc=""
+	fi
+
+	local out_sep="${sep}"
+	if [[ -n "${sep}" ]]; then
+		out_sep="${set_re}${sep}"
+	fi
+
+	if [[ "${__OFF__}" == "${stder}" ]]; then
+		echo -e "${pfx_hc}${tag}${out_sep}${pfx_bc}${msgio}${set_re}"
+	else
+		echo -e "${pfx_hc}${tag}${out_sep}${pfx_bc}${msgio}${set_re}" >&2
 	fi
 
 	if [[ "${__ON__}" == "${__IO_LOG_ENABLED__}" ]]; then
-		echo -e "       ${msgio}" >> "${__IO_LOG_FILE__}"
+		echo -e "${tag}${sep}${msgio}" >> "${__IO_LOG_FILE__}"
 	fi
 }
+
+#######################################
+# Forward to outio with level info.
+# Arguments:
+#   $@: passed through to outio.
+#######################################
+function io_info() { outio --level "info" "${@}"; }
+
+#######################################
+# Forward to outio with level warn.
+# Arguments:
+#   $@: passed through to outio.
+#######################################
+function io_warn() { outio --level "warn" "${@}"; }
+
+#######################################
+# Forward to outio with level error.
+# Arguments:
+#   $@: passed through to outio.
+#######################################
+function io_error() { outio --level "error" "${@}"; }
+
+#######################################
+# Forward to outio with level panic.
+# Arguments:
+#   $@: passed through to outio.
+#######################################
+function io_panic() { outio --level "panic" "${@}"; }
+
+#######################################
+# Forward to outio with level done.
+# Arguments:
+#   $@: passed through to outio.
+#######################################
+function io_done() { outio --level "done" "${@}"; }
+
+#######################################
+# Forward to outio with level continue.
+# Arguments:
+#   $@: passed through to outio.
+#######################################
+function io_continue() { outio --level "continue" "${@}"; }
 
 # __ENDOF;
 ################################################################################
