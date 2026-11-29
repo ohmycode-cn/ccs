@@ -80,14 +80,18 @@ __COUNT_FILE__="$(pwd)/ccs/track/bash/count.ini"
 # ANSI highlight constant value definition zone
 # Define: 
 # reset, black, red, green, yellow, blue, purple, cyan, white
+# --dis-ansi: when present, every constant below is set to "" (plain text)
+
+__DIS_ANSI__="${__OFF__}"
+for __arg__ in "$@"; do
+	if [[ "--dis-ansi" == "${__arg__}" ]]; then
+		__DIS_ANSI__="${__ON__}"
+	fi
+done
 
 __ANSI_ESC__="\033"
 __ANSI_PREFIX__="[0;"
 __ANSI_SUFFIX__="m"
-
-readonly __ANSI_ESC__
-readonly __ANSI_PREFIX__
-readonly __ANSI_SUFFIX__
 
 __RESET__="${__ANSI_ESC__}${__ANSI_PREFIX__}0${__ANSI_SUFFIX__}"
 __BLACK__="${__ANSI_ESC__}${__ANSI_PREFIX__}30${__ANSI_SUFFIX__}"
@@ -98,6 +102,25 @@ __BLUE__="${__ANSI_ESC__}${__ANSI_PREFIX__}34${__ANSI_SUFFIX__}"
 __PURPLE__="${__ANSI_ESC__}${__ANSI_PREFIX__}35${__ANSI_SUFFIX__}"
 __CYAN__="${__ANSI_ESC__}${__ANSI_PREFIX__}36${__ANSI_SUFFIX__}"
 __WHITE__="${__ANSI_ESC__}${__ANSI_PREFIX__}37${__ANSI_SUFFIX__}"
+
+if [[ "${__ON__}" == "${__DIS_ANSI__}" ]]; then
+	__ANSI_ESC__=""
+	__ANSI_PREFIX__=""
+	__ANSI_SUFFIX__=""
+	__RESET__=""
+	__BLACK__=""
+	__RED__=""
+	__GREEN__=""
+	__YELLOW__=""
+	__BLUE__=""
+	__PURPLE__=""
+	__CYAN__=""
+	__WHITE__=""
+fi
+
+readonly __ANSI_ESC__
+readonly __ANSI_PREFIX__
+readonly __ANSI_SUFFIX__
 
 readonly __RESET__
 readonly __BLACK__
@@ -370,11 +393,12 @@ function help_doc() {
 	io_info --color --msgio "WELCOME TO RUNC.SH HELP DOC"
 	local color="${__ON__}"
 
-	local flags=("Flags" "--compile, --cmp" "--Dbin" "--Dlog" "--edit, --e" "--file, --f" "--help" "--iofile, --iof" "--offcmp" "--static" "--std")
-	local opts=("Options" "clang|clang++|gcc|g++|cc" "<path>" "<path>" "[file]" "<src>..." "-" "-" "-" "on|off" "99|11|17|18|23")
+	local flags=("Flags" "--compile, --cmp" "--dis-ansi" "--Dbin" "--Dlog" "--edit, --e" "--file, --f" "--help" "--iofile, --iof" "--offcmp" "--static" "--std")
+	local opts=("Options" "clang|clang++|gcc|g++|cc" "-" "<path>" "<path>" "[file]" "<src>..." "-" "-" "-" "on|off" "99|11|17|18|23")
 	local details=(
 		"Details"
 		"Select the compiler (default: clang)"
+		"Disable all ANSI colors and print plain text"
 		"Set the binary output dir (persisted, must exist)"
 		"Set the log dir (persisted, must exist)"
 		"Open [file] (or the first source) in the editor before build"
@@ -534,7 +558,7 @@ function save_config() {
 # Arguments:
 #   $@: --file/--f <src>..., --static on|off, --std 99|11|17|18|23,
 #       --edit/--e (file), --iofile/--iof, --compile/--cmp (name),
-#       --offcmp, --Dbin/--Dlog (path)
+#       --offcmp, --dis-ansi, --Dbin/--Dlog (path)
 # Outputs:
 #   Writes status and error messages to stdout.
 # Returns:
@@ -633,6 +657,9 @@ function parser() {
 				;;
 			--offcmp)
 				__COMPILE_ENABLED__="${__OFF__}"
+				shift
+				;;
+			--dis-ansi)
 				shift
 				;;
 			--Dbin)
