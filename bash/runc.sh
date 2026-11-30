@@ -61,6 +61,9 @@ __COMPILE_ENABLED__="${__ON__}"
 __C_STD__="c23"
 __COMPILER__="clang"
 __EDITOR__="nvim"
+__GNUGDB__="gdb"
+__AUTO_MODE__="${__NULL__}"
+__SEARCH_PATH__="${__NULL__}"
 __CMP_LIST__=(
     "clang"
     "clang++"
@@ -393,10 +396,12 @@ function help_doc() {
     io_info --color --msgio "WELCOME TO RUNC.SH HELP DOC"
     local color="${__ON__}"
 
-    local flags=("Flags" "--compile, --cmp" "--dis-ansi" "--Dbin" "--Dlog" "--edit, --e" "--file, --f" "--help" "--init" "--iofile, --iof" "--offcmp" "--static" "--std")
-    local opts=("Options" "clang|clang++|gcc|g++|cc" "-" "<path>" "<path>" "[file]" "<src>..." "-" "init-dir" "-" "-" "on|off" "99|11|17|18|23")
+    local flags=("Flags" "--auto" "--bin" "--compile, --cmp" "--dis-ansi" "--Dbin" "--Dlog" "--edit, --e" "--file, --f" "--help" "--init" "--iofile, --iof" "--offcmp" "--path" "--static" "--std")
+    local opts=("Options" "all" "<name>" "clang|clang++|gcc|g++|cc" "-" "<path>" "<path>" "[file]" "<src>..." "-" "dir|env" "-" "-" "<path>" "on|off" "99|11|17|18|23")
     local details=(
         "Details"
+        "Collect all *.c under --path for compilation"
+        "Set the binary file name (default: pubbin)"
         "Select the compiler (default: clang)"
         "Disable all ANSI colors and print plain text"
         "Set the binary output dir (persisted, must exist)"
@@ -404,9 +409,10 @@ function help_doc() {
         "Open [file] (or the first source) in the editor before build"
         "Collect C source files to compile and run"
         "Show this help document"
-        "Create the .ccs config/track directories"
+        "dir: create .ccs dirs; env: check editor/gdb"
         "Write a plain log to ${__LOG_DIR__}/iofile.txt"
         "Suppress compilation (edit-only mode)"
+        "Source root for --auto (must be given with --auto)"
         "Toggle static linking (default: off)"
         "Select the C standard (default: 23)"
     )
@@ -538,6 +544,36 @@ function save_config() {
 }
 
 #######################################
+# Probe the external tools used by the script and show their versions.
+# Globals:
+#   __EDITOR__
+#   __GNUGDB__
+# Arguments:
+#   None
+# Outputs:
+#   Writes a notice and each tool's --version output to stdout.
+# Returns:
+#   0 when every tool responds, 1 when one is missing.
+#######################################
+function __init_env__() {
+    io_warn --color --msgio "The script won't make decisions for you; it will simply present the results"
+    local lt=(
+        "${__EDITOR__}"
+        "${__GNUGDB__}"
+    )
+    local i ret=0
+    for i in "${lt[@]}"; do
+        "${i}" --version
+        ret="${?}"
+        if (( ret != 0 )); then
+            io_panic --color --msgio "Target not found :( -> ${i}"
+            return 1
+        fi
+    done
+    return 0 # constant return 0
+}
+
+#######################################
 # Create the config/track directories used by save_config.
 # Globals:
 #   __CONF_FILE__
@@ -571,7 +607,7 @@ function __init_dir__() {
 #######################################
 # Dispatch an init subcommand.
 # Arguments:
-#   $1: subcommand, currently init-dir.
+#   $1: subcommand, currently dir or env.
 # Outputs:
 #   Writes status messages to stdout.
 # Returns:
@@ -580,8 +616,12 @@ function __init_dir__() {
 function init() {
     local ret=0
     case "${1}" in
-        init-dir)
+        dir)
             __init_dir__
+            ret="${?}"
+            ;;
+        env)
+            __init_env__
             ret="${?}"
             ;;
         *)
@@ -590,6 +630,37 @@ function init() {
             ;;
     esac
     return "${ret}"
+}
+
+#######################################
+# Collect C sources under the search root into __SRC_FILES__ for compilation.
+# Globals:
+#   __SEARCH_PATH__
+#   __SRC_FILES__
+# Arguments:
+#   None
+# Outputs:
+#   Writes a summary line with source and header counts to stdout.
+# Returns:
+#   0 when at least one source file was collected, 1 otherwise.
+#######################################
+function auto_collect() {
+    local srcs=() hdrs=()
+
+    shopt -s globstar nullglob
+    srcs=("${__SEARCH_PATH__}"/**/*.c)
+    hdrs=("${__SEARCH_PATH__}"/**/*.h)
+    shopt -u globstar nullglob
+
+    __SRC_FILES__+=("${srcs[@]}")
+
+    io_done --color --msgio "auto: ${#srcs[@]} source(s), ${#hdrs[@]} header(s) under ${__SEARCH_PATH__}"
+
+    if (( ${#srcs[@]} == 0 )); then
+        io_error --color --msgio "No C source files found under '${__SEARCH_PATH__}'"
+        return 1
+    fi
+    return 0
 }
 
 #######################################
@@ -603,6 +674,9 @@ function init() {
 #   __EDIT_MODE__
 #   __EDIT_FILE__
 #   __COMPILE_ENABLED__
+#   __AUTO_MODE__
+#   __SEARCH_PATH__
+#   __BIN_NAME__
 #   __IO_LOG_ENABLED__
 #   __IO_LOG_FILE__
 #   __LOG_DIR__
@@ -614,7 +688,8 @@ function init() {
 # Arguments:
 #   $@: --file/--f <src>..., --static on|off, --std 99|11|17|18|23,
 #       --edit/--e (file), --iofile/--iof, --compile/--cmp (name),
-#       --offcmp, --dis-ansi, --init (init-dir), --Dbin/--Dlog (path)
+#       --offcmp, --dis-ansi, --init (dir|env), --Dbin/--Dlog (path),
+#       --auto (all), --path (path), --bin (name)
 # Outputs:
 #   Writes status and error messages to stdout.
 # Returns:
@@ -721,7 +796,7 @@ function parser() {
             --init)
                 shift
                 if (( $# == 0 )) || [[ "${1}" == -* ]]; then
-                    io_error --color --msgio "--init ?, ?:{init-dir}"
+                    io_error --color --msgio "--init ?, ?:{dir|env}"
                     __PARSE_STATUS__=1
                     return 1
                 fi
@@ -771,6 +846,41 @@ function parser() {
                 save_config "D_LOG"
                 shift
                 ;;
+            --auto)
+                if (( $# < 2 )); then
+                    io_error --color --msgio "--auto ?, ?:{all}"
+                    return 1
+                fi
+                shift
+                if [[ "${1}" != "all" ]]; then
+                    io_error --color --msgio "--auto ?, ?:{all}. But you provided ${1}"
+                    return 1
+                fi
+                __AUTO_MODE__="${1}"
+                shift
+                ;;
+            --path)
+                if (( $# < 2 )); then
+                    io_error --color --msgio "--path ?, ?:{path}"
+                    return 1
+                fi
+                shift
+                if [[ ! -d "${1}" ]]; then
+                    io_panic --color --msgio "Directory '${1}' does not exist; you must create it manually"
+                    return 1
+                fi
+                __SEARCH_PATH__="${1%/}"
+                shift
+                ;;
+            --bin)
+                if (( $# < 2 )); then
+                    io_error --color --msgio "--bin ?, ?:{name}"
+                    return 1
+                fi
+                shift
+                __BIN_NAME__="${1}"
+                shift
+                ;;
             *)
                 io_panic --color --msgio "Unknown parameter :("
                 __PARSE_STATUS__=1
@@ -778,6 +888,28 @@ function parser() {
             ;;
         esac
     done
+
+    local has_auto=0 has_path=0
+    [[ "${__NULL__}" != "${__AUTO_MODE__}" ]] && has_auto=1
+    [[ "${__NULL__}" != "${__SEARCH_PATH__}" ]] && has_path=1
+    if (( has_auto != has_path )); then
+        io_error --color --msgio "Incomplete parameter pattern: '--auto <cmd> --path <path>' must be used together"
+        __PARSE_STATUS__=1
+        return 1
+    fi
+
+    if (( has_auto == 1 )) && (( ${#__SRC_FILES__} > 0 )); then
+        io_panic --color --msgio "Conflicting parameter pattern: '--file <src>...' and '--auto all --path <path>'; choose one"
+        __PARSE_STATUS__=1
+        return 1
+    fi
+
+    if (( has_auto == 1 )); then
+        if ! auto_collect; then
+            __PARSE_STATUS__=1
+            return 1
+        fi
+    fi
 
     if [[ "${__OFF__}" == "${__COMPILE_ENABLED__}" ]] && (( ${#__SRC_FILES__} > 0 )); then
         io_panic --color --msgio "Conflicting parameter pattern: '--file <src>...' (compile mode) and '--offcmp' (suppress compile); choose one"
