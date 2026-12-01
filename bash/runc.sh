@@ -58,7 +58,8 @@ __EDIT_FILE__="${__NULL__}"
 __STATIC_LINK__="${__OFF__}"
 __EDIT_MODE__="${__OFF__}"
 __COMPILE_ENABLED__="${__ON__}"
-__C_STD__="c23"
+__STD_REQ__="23"
+__C_STD__="${__NULL__}"
 __COMPILER__="clang"
 __EDITOR__="nvim"
 __GNUGDB__="gdb"
@@ -397,7 +398,7 @@ function help_doc() {
     local color="${__ON__}"
 
     local flags=("Flags" "--auto" "--bin" "--compile, --cmp" "--dis-ansi" "--Dbin" "--Dlog" "--edit, --e" "--file, --f" "--help" "--init" "--iofile, --iof" "--offcmp" "--path" "--static" "--std")
-    local opts=("Options" "all" "<name>" "clang|clang++|gcc|g++|cc" "-" "<path>" "<path>" "[file]" "<src>..." "-" "dir|env" "-" "-" "<path>" "on|off" "99|11|17|18|23")
+    local opts=("Options" "all" "<name>" "clang|clang++|gcc|g++|cc" "-" "<path>" "<path>" "[file]" "<src>..." "-" "dir|env" "-" "-" "<path>" "on|off" "99|11|14|17|18|20|23|26")
     local details=(
         "Details"
         "Collect all *.c under --path for compilation"
@@ -414,7 +415,7 @@ function help_doc() {
         "Suppress compilation (edit-only mode)"
         "Source root for --auto (must be given with --auto)"
         "Toggle static linking (default: off)"
-        "Select the C standard (default: 23)"
+        "Select the std: C {99,11,17,18,23} / C++ {11,14,17,20,23,26} (default: 23)"
     )
 
     local w1=0 w2=0 i len
@@ -664,11 +665,82 @@ function auto_collect() {
 }
 
 #######################################
+# Map __STD_REQ__ onto the -std= value matching the compiler family.
+# C compilers (clang, gcc, cc) accept 99, 11, 17, 18, 23;
+# C++ compilers (clang++, g++) accept 11, 14, 17, 20, 23, 26.
+# Globals:
+#   __STD_REQ__
+#   __COMPILER__
+#   __C_STD__
+# Arguments:
+#   None
+# Outputs:
+#   Writes an error message to stdout when the year is not offered by
+#   the compiler family.
+# Returns:
+#   0 with __C_STD__ resolved, 1 otherwise.
+#######################################
+function resolve_std() {
+    local year="${__STD_REQ__}"
+
+    if [[ "${__COMPILER__}" == *++ ]]; then
+        case "${year}" in
+            11)
+                __C_STD__="c++11"
+                ;;
+            14)
+                __C_STD__="c++14"
+                ;;
+            17)
+                __C_STD__="c++17"
+                ;;
+            20)
+                __C_STD__="c++20"
+                ;;
+            23)
+                __C_STD__="c++23"
+                ;;
+            26)
+                __C_STD__="c++26"
+                ;;
+            *)
+                io_error --color --msgio "--std ${year} is not available for C++ compiler '${__COMPILER__}'; ?:{11,14,17,20,23,26}"
+                return 1
+                ;;
+        esac
+    else
+        case "${year}" in
+            99)
+                __C_STD__="c99"
+                ;;
+            11)
+                __C_STD__="c11"
+                ;;
+            17)
+                __C_STD__="c17"
+                ;;
+            18)
+                __C_STD__="c18"
+                ;;
+            23)
+                __C_STD__="c23"
+                ;;
+            *)
+                io_error --color --msgio "--std ${year} is not available for C compiler '${__COMPILER__}'; ?:{99,11,17,18,23}"
+                return 1
+                ;;
+        esac
+    fi
+    return 0
+}
+
+#######################################
 # Parse command-line arguments into global compile settings.
 # Globals:
 #   __SRC_FILES__
 #   __PARSE_STATUS__
 #   __STATIC_LINK__
+#   __STD_REQ__
 #   __C_STD__
 #   __COMPILER__
 #   __EDIT_MODE__
@@ -686,7 +758,7 @@ function auto_collect() {
 #   __OK__
 #   __NO__
 # Arguments:
-#   $@: --file/--f <src>..., --static on|off, --std 99|11|17|18|23,
+#   $@: --file/--f <src>..., --static on|off, --std 99|11|14|17|18|20|23|26,
 #       --edit/--e (file), --iofile/--iof, --compile/--cmp (name),
 #       --offcmp, --dis-ansi, --init (dir|env), --Dbin/--Dlog (path),
 #       --auto (all), --path (path), --bin (name)
@@ -726,34 +798,21 @@ function parser() {
                 ;;
             --std)
                 if (( $# < 2 )); then
-                    io_error --color --msgio "--std ?, ?:{99,11,17,18,23}"
+                    io_error --color --msgio "--std ?, ?:{99,11,14,17,18,20,23,26}"
                     return 1
                 fi
                 shift
-                if [[ "${1}" != "99" && "${1}" != "11" && "${1}" != "17" ]] && [[ "${1}" != "18" && "${1}" != "23" ]]; then
-                    io_error --color --msgio "--std ?, ?:{99,11,17,18,23}. But you provided ${1}"
-                    return 1;
-                else
-                    case "${1}" in
-                        "99")
-                            __C_STD__="c99"
-                            ;;
-                        "11")
-                            __C_STD__="c11"
-                            ;;
-                        "17")
-                            __C_STD__="c17"
-                            ;;
-                        "18")
-                            __C_STD__="c18"
-                            ;;
-                        *)
-                            __C_STD__="c23"
-                            ;;
-                        esac
-                    shift
-                fi
-                ;; 
+                case "${1}" in
+                    99|11|14|17|18|20|23|26)
+                        __STD_REQ__="${1}"
+                        ;;
+                    *)
+                        io_error --color --msgio "--std ?, ?:{99,11,14,17,18,20,23,26}. But you provided ${1}"
+                        return 1
+                        ;;
+                esac
+                shift
+                ;;
             --edit | --e)
                 if (( $# >= 2 )) && [[ "${2}" != -* ]]; then
                     shift
@@ -945,6 +1004,11 @@ function parser() {
                 return 1
             fi
         fi
+    fi
+
+    if ! resolve_std; then
+        __PARSE_STATUS__=1
+        return 1
     fi
 
     io_info --color --msgio "Current compiler: ${__COMPILER__}"
