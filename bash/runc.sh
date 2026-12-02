@@ -397,8 +397,8 @@ function help_doc() {
     io_info --color --msgio "WELCOME TO RUNC.SH HELP DOC"
     local color="${__ON__}"
 
-    local flags=("Flags" "--auto" "--bin" "--compile, --cmp" "--dis-ansi" "--Dbin" "--Dlog" "--edit, --e" "--file, --f" "--help" "--init" "--iofile, --iof" "--offcmp" "--path" "--static" "--std")
-    local opts=("Options" "all" "<name>" "clang|clang++|gcc|g++|cc" "-" "<path>" "<path>" "[file]" "<src>..." "-" "dir|env" "-" "-" "<path>" "on|off" "99|11|14|17|18|20|23|26")
+    local flags=("Flags" "--auto" "--bin" "--compile, --cmp" "--dis-ansi" "--Dbin" "--Dlog" "--edit, --e" "--file, --f" "--help" "--init" "--iofile, --iof" "--offcmp" "--path" "--static" "--std" "--vi" "--vim")
+    local opts=("Options" "all" "<name>" "clang|clang++|gcc|g++|cc" "-" "<path>" "<path>" "[file]" "<src>..." "-" "dir|env" "-" "-" "<path>" "on|off" "99|11|14|17|18|20|23|26" "-" "-")
     local details=(
         "Details"
         "Collect all *.c under --path for compilation"
@@ -416,6 +416,8 @@ function help_doc() {
         "Source root for --auto (must be given with --auto)"
         "Toggle static linking (default: off)"
         "Select the std: C {99,11,17,18,23} / C++ {11,14,17,20,23,26} (default: 23)"
+        "Select vi as the editor (default: nvim)"
+        "Select vim as the editor (default: nvim)"
     )
 
     local w1=0 w2=0 i len
@@ -743,6 +745,7 @@ function resolve_std() {
 #   __STD_REQ__
 #   __C_STD__
 #   __COMPILER__
+#   __EDITOR__
 #   __EDIT_MODE__
 #   __EDIT_FILE__
 #   __COMPILE_ENABLED__
@@ -761,7 +764,7 @@ function resolve_std() {
 #   $@: --file/--f <src>..., --static on|off, --std 99|11|14|17|18|20|23|26,
 #       --edit/--e (file), --iofile/--iof, --compile/--cmp (name),
 #       --offcmp, --dis-ansi, --init (dir|env), --Dbin/--Dlog (path),
-#       --auto (all), --path (path), --bin (name)
+#       --auto (all), --path (path), --bin (name), --vi/--vim
 # Outputs:
 #   Writes status and error messages to stdout.
 # Returns:
@@ -939,6 +942,14 @@ function parser() {
                 shift
                 __BIN_NAME__="${1}"
                 shift
+                ;;
+            --vim)
+                shift
+                __EDITOR__="vim"
+                ;;
+            --vi)
+                shift
+                __EDITOR__="vi"
                 ;;
             *)
                 io_panic --color --msgio "Unknown parameter :("
