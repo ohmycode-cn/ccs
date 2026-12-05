@@ -30,6 +30,7 @@ fi
 # SCOPE DESCRIPTION:
 # Define readonly constants
 
+__NASM__="nasm"
 __NULL__="null"
 __OFF__="off"
 __ON__="on"
@@ -49,6 +50,8 @@ readonly __NO__
 # SCOPE DESCRIPTION:
 # Define key flag constant
 
+__NASM_BIN__="asmbin"
+__NASM_CMP__="${__NO__}"
 __BIN_NAME__="pubbin"
 __BIN_DIR__="bin/ccs"
 __LOG_DIR__="log/ccs"
@@ -71,6 +74,7 @@ __CMP_LIST__=(
     "g++"
     "gcc"
     "cc"
+    "nasm"
 )
 __CONF_FILE__="$(pwd)/.ccs/config/bash/runc.sh.conf"
 __COUNT_FILE__="$(pwd)/.ccs/track/bash/count.ini"
@@ -82,7 +86,7 @@ __COUNT_FILE__="$(pwd)/.ccs/track/bash/count.ini"
 # __START:
 # SCOPE DESCRIPTION:
 # ANSI highlight constant value definition zone
-# Define: 
+# Define:
 # reset, black, red, green, yellow, blue, purple, cyan, white
 # --dis-ansi: when present, every constant below is set to "" (plain text)
 
@@ -184,38 +188,38 @@ function outio() {
     local color_name=""
     local msgio=""
 
-    while (( $# > 0 )); do
+    while (($# > 0)); do
         case "${1}" in
-            --level)
-                if (( $# < 2 )); then
-                    echo -e "Inner Error: Missing level value for '--level'"
-                    return 1
-                fi
+        --level)
+            if (($# < 2)); then
+                echo -e "Inner Error: Missing level value for '--level'"
+                return 1
+            fi
+            shift
+            level="${1}"
+            shift
+            ;;
+        --color)
+            if (($# >= 2)) && [[ "${2}" != -* ]]; then
                 shift
-                level="${1}"
-                shift
-                ;;
-            --color)
-                if (( $# >= 2 )) && [[ "${2}" != -* ]]; then
-                    shift
-                    color_name="${1}"
-                fi
-                shift
-                color="${__ON__}"
-                ;;
-            --stder)
-                shift
-                stder="${__ON__}"
-                ;;
-            --msgio)
-                shift
-                msgio="${1}"
-                shift
-                ;;
-            *)
-                echo -e "Inner Error: Unknown parameter type '?' for '${1}'"
-                shift
-                ;;
+                color_name="${1}"
+            fi
+            shift
+            color="${__ON__}"
+            ;;
+        --stder)
+            shift
+            stder="${__ON__}"
+            ;;
+        --msgio)
+            shift
+            msgio="${1}"
+            shift
+            ;;
+        *)
+            echo -e "Inner Error: Unknown parameter type '?' for '${1}'"
+            shift
+            ;;
         esac
     done
 
@@ -223,70 +227,70 @@ function outio() {
     local pfx_hc="" pfx_bc=""
 
     case "${level}" in
-        info)
-            tag="INFO "
-            pfx_hc="${__GREEN__}"
-            pfx_bc="${__CYAN__}"
-            ;;
-        warn)
-            tag="WARN "
-            pfx_hc="${__YELLOW__}"
-            pfx_bc="${__YELLOW__}"
-            ;;
-        error)
-            tag="ERROR"
-            pfx_hc="${__RED__}"
-            pfx_bc="${__YELLOW__}"
-            ;;
-        panic)
-            tag="PANIC"
-            pfx_hc="${__PURPLE__}"
-            pfx_bc="${__RED__}"
-            ;;
-        done)
-            tag="DONE "
-            pfx_hc="${__BLUE__}"
-            pfx_bc="${__GREEN__}"
-            ;;
-        continue)
-            tag="       "
-            sep=""
-            ;;
-        *)
-            echo -e "Inner Error: Unknown level '${level}'"
-            return 1
-            ;;
+    info)
+        tag="INFO "
+        pfx_hc="${__GREEN__}"
+        pfx_bc="${__CYAN__}"
+        ;;
+    warn)
+        tag="WARN "
+        pfx_hc="${__YELLOW__}"
+        pfx_bc="${__YELLOW__}"
+        ;;
+    error)
+        tag="ERROR"
+        pfx_hc="${__RED__}"
+        pfx_bc="${__YELLOW__}"
+        ;;
+    panic)
+        tag="PANIC"
+        pfx_hc="${__PURPLE__}"
+        pfx_bc="${__RED__}"
+        ;;
+    done)
+        tag="DONE "
+        pfx_hc="${__BLUE__}"
+        pfx_bc="${__GREEN__}"
+        ;;
+    continue)
+        tag="       "
+        sep=""
+        ;;
+    *)
+        echo -e "Inner Error: Unknown level '${level}'"
+        return 1
+        ;;
     esac
 
     if [[ -n "${color_name}" ]]; then
         case "${color_name}" in
-            black)
-                pfx_bc="${__BLACK__}"
-                ;;
-            red)
-                pfx_bc="${__RED__}"
-                ;;
-            green)
-                pfx_bc="${__GREEN__}"
-                ;;
-            yellow)
-                pfx_bc="${__YELLOW__}"
-                ;;
-            blue)
-                pfx_bc="${__BLUE__}"
-                ;;
-            purple)
-                pfx_bc="${__PURPLE__}"
-                ;;
-            cyan)
-                pfx_bc="${__CYAN__}"
-                ;;
-            white)
-                pfx_bc="${__WHITE__}"
-                ;;
-            *)
-                pfx_bc=""
-                ;;
+        black)
+            pfx_bc="${__BLACK__}"
+            ;;
+        red)
+            pfx_bc="${__RED__}"
+            ;;
+        green)
+            pfx_bc="${__GREEN__}"
+            ;;
+        yellow)
+            pfx_bc="${__YELLOW__}"
+            ;;
+        blue)
+            pfx_bc="${__BLUE__}"
+            ;;
+        purple)
+            pfx_bc="${__PURPLE__}"
+            ;;
+        cyan)
+            pfx_bc="${__CYAN__}"
+            ;;
+        white)
+            pfx_bc="${__WHITE__}"
+            ;;
+        *)
+            pfx_bc=""
+            ;;
         esac
     fi
 
@@ -310,7 +314,7 @@ function outio() {
     fi
 
     if [[ "${__ON__}" == "${__IO_LOG_ENABLED__}" ]]; then
-        echo -e "${tag}${sep}${msgio}" >> "${__IO_LOG_FILE__}"
+        echo -e "${tag}${sep}${msgio}" >>"${__IO_LOG_FILE__}"
     fi
 }
 
@@ -386,6 +390,7 @@ function ifmt() {
 # Globals:
 #   __BIN_DIR__
 #   __BIN_NAME__
+#   __NASM_BIN__
 #   __LOG_DIR__
 #   __ON__
 # Arguments:
@@ -398,12 +403,12 @@ function help_doc() {
     local color="${__ON__}"
 
     local flags=("Flags" "--auto" "--bin" "--compile, --cmp" "--dis-ansi" "--Dbin" "--Dlog" "--edit, --e" "--file, --f" "--help" "--init" "--iofile, --iof" "--offcmp" "--path" "--static" "--std" "--vi" "--vim")
-    local opts=("Options" "all" "<name>" "clang|clang++|gcc|g++|cc" "-" "<path>" "<path>" "[file]" "<src>..." "-" "dir|env" "-" "-" "<path>" "on|off" "99|11|14|17|18|20|23|26" "-" "-")
+    local opts=("Options" "all" "<name>" "clang|clang++|gcc|g++|cc|nasm" "-" "<path>" "<path>" "[file]" "<src>..." "-" "dir|env" "-" "-" "<path>" "on|off" "99|11|14|17|18|20|23|26" "-" "-")
     local details=(
         "Details"
         "Collect all *.c under --path for compilation"
         "Set the binary file name (default: pubbin)"
-        "Select the compiler (default: clang)"
+        "Select the compiler; nasm = assembly mode (default: clang)"
         "Disable all ANSI colors and print plain text"
         "Set the binary output dir (persisted, must exist)"
         "Set the log dir (persisted, must exist)"
@@ -421,25 +426,26 @@ function help_doc() {
     )
 
     local w1=0 w2=0 i len
-    for (( i = 0; i < ${#flags[@]}; i++ )); do
+    for ((i = 0; i < ${#flags[@]}; i++)); do
         len="${#flags[i]}"
-        (( len > w1 )) && w1="${len}"
+        ((len > w1)) && w1="${len}"
         len="${#opts[i]}"
-        (( len > w2 )) && w2="${len}"
+        ((len > w2)) && w2="${len}"
     done
-    (( w1 += 1 ))
-    (( w2 += 1 ))
+    ((w1 += 1))
+    ((w2 += 1))
 
     ifmt "${color}" ""
     ifmt "${color}" "Usage: bash runc.sh [flag] (options)"
     ifmt "${color}" ""
-    for (( i = 0; i < ${#flags[@]}; i++ )); do
+    for ((i = 0; i < ${#flags[@]}; i++)); do
         ifmt "${color}" "$(printf '%-*s%-*s%s' "${w1}" "${flags[i]}" "${w2}" "${opts[i]}" "${details[i]}")"
     done
     ifmt "${color}" ""
     ifmt "${color}" "Example: bash runc.sh --file main.c --std 23 --edit main.c"
+    ifmt "${color}" "         bash runc.sh --cmp nasm --file demo.asm"
     ifmt "${color}" ""
-    ifmt "${color}" "Output : ${__BIN_DIR__}/${__BIN_NAME__}"
+    ifmt "${color}" "Output : ${__BIN_DIR__}/${__BIN_NAME__} (assembly: ${__BIN_DIR__}/${__NASM_BIN__})"
     ifmt "${color}" "Note   : ${__BIN_DIR__}/ and ${__LOG_DIR__}/ must be created manually; the script never creates them"
 }
 
@@ -464,14 +470,14 @@ function load_config() {
     if [[ -f "${__COUNT_FILE__}" ]]; then
         while IFS='=' read -r k v; do
             case "${k}" in
-                D_BIN)
-                    d_bin_flag="${v}"
-                    ;;
-                D_LOG)
-                    d_log_flag="${v}"
-                    ;;
+            D_BIN)
+                d_bin_flag="${v}"
+                ;;
+            D_LOG)
+                d_log_flag="${v}"
+                ;;
             esac
-        done < "${__COUNT_FILE__}"
+        done <"${__COUNT_FILE__}"
     fi
 
     if [[ -f "${__CONF_FILE__}" ]]; then
@@ -479,18 +485,18 @@ function load_config() {
             v="${v%\"}"
             v="${v#\"}"
             case "${k}" in
-                D_BIN)
-                    if [[ "1" == "${d_bin_flag}" && -n "${v}" ]]; then
-                        __BIN_DIR__="${v}"
-                    fi
-                    ;;
-                D_LOG)
-                    if [[ "1" == "${d_log_flag}" && -n "${v}" ]]; then
-                        __LOG_DIR__="${v}"
-                    fi
-                    ;;
+            D_BIN)
+                if [[ "1" == "${d_bin_flag}" && -n "${v}" ]]; then
+                    __BIN_DIR__="${v}"
+                fi
+                ;;
+            D_LOG)
+                if [[ "1" == "${d_log_flag}" && -n "${v}" ]]; then
+                    __LOG_DIR__="${v}"
+                fi
+                ;;
             esac
-        done < "${__CONF_FILE__}"
+        done <"${__CONF_FILE__}"
     fi
 
     if [[ "${__LOG_DIR__}" = /* ]]; then
@@ -521,29 +527,29 @@ function save_config() {
     if [[ -f "${__COUNT_FILE__}" ]]; then
         while IFS='=' read -r k v; do
             case "${k}" in
-                D_BIN)
-                    d_bin_flag="${v}"
-                    ;;
-                D_LOG)
-                    d_log_flag="${v}"
-                    ;;
+            D_BIN)
+                d_bin_flag="${v}"
+                ;;
+            D_LOG)
+                d_log_flag="${v}"
+                ;;
             esac
-        done < "${__COUNT_FILE__}"
+        done <"${__COUNT_FILE__}"
     fi
 
     case "${key}" in
-        D_BIN)
-            d_bin_flag="1"
-            ;;
-        D_LOG)
-            d_log_flag="1"
-            ;;
+    D_BIN)
+        d_bin_flag="1"
+        ;;
+    D_LOG)
+        d_log_flag="1"
+        ;;
     esac
 
     mkdir -p "$(dirname "${__CONF_FILE__}")"
     mkdir -p "$(dirname "${__COUNT_FILE__}")"
-    printf 'D_BIN=%s\nD_LOG=%s\n' "${d_bin_flag}" "${d_log_flag}" > "${__COUNT_FILE__}"
-    printf 'D_BIN="%s"\nD_LOG="%s"\n' "${__BIN_DIR__}" "${__LOG_DIR__}" > "${__CONF_FILE__}"
+    printf 'D_BIN=%s\nD_LOG=%s\n' "${d_bin_flag}" "${d_log_flag}" >"${__COUNT_FILE__}"
+    printf 'D_BIN="%s"\nD_LOG="%s"\n' "${__BIN_DIR__}" "${__LOG_DIR__}" >"${__CONF_FILE__}"
 }
 
 #######################################
@@ -568,7 +574,7 @@ function __init_env__() {
     for i in "${lt[@]}"; do
         "${i}" --version
         ret="${?}"
-        if (( ret != 0 )); then
+        if ((ret != 0)); then
             io_panic --color --msgio "Target not found :( -> ${i}"
             return 1
         fi
@@ -599,7 +605,7 @@ function __init_dir__() {
         fi
         mkdir -p "${i}"
         ret="${?}"
-        if (( ret != 0 )); then
+        if ((ret != 0)); then
             io_error --color --msgio "Non zero status code returned :( '${ret}'"
             return 1
         fi
@@ -619,18 +625,18 @@ function __init_dir__() {
 function init() {
     local ret=0
     case "${1}" in
-        dir)
-            __init_dir__
-            ret="${?}"
-            ;;
-        env)
-            __init_env__
-            ret="${?}"
-            ;;
-        *)
-            io_panic --color --msgio "Unknown init subcommand '${1}' :("
-            return 1
-            ;;
+    dir)
+        __init_dir__
+        ret="${?}"
+        ;;
+    env)
+        __init_env__
+        ret="${?}"
+        ;;
+    *)
+        io_panic --color --msgio "Unknown init subcommand '${1}' :("
+        return 1
+        ;;
     esac
     return "${ret}"
 }
@@ -659,7 +665,7 @@ function auto_collect() {
 
     io_done --color --msgio "auto: ${#srcs[@]} source(s), ${#hdrs[@]} header(s) under ${__SEARCH_PATH__}"
 
-    if (( ${#srcs[@]} == 0 )); then
+    if ((${#srcs[@]} == 0)); then
         io_error --color --msgio "No C source files found under '${__SEARCH_PATH__}'"
         return 1
     fi
@@ -687,50 +693,50 @@ function resolve_std() {
 
     if [[ "${__COMPILER__}" == *++ ]]; then
         case "${year}" in
-            11)
-                __C_STD__="c++11"
-                ;;
-            14)
-                __C_STD__="c++14"
-                ;;
-            17)
-                __C_STD__="c++17"
-                ;;
-            20)
-                __C_STD__="c++20"
-                ;;
-            23)
-                __C_STD__="c++23"
-                ;;
-            26)
-                __C_STD__="c++26"
-                ;;
-            *)
-                io_error --color --msgio "--std ${year} is not available for C++ compiler '${__COMPILER__}'; ?:{11,14,17,20,23,26}"
-                return 1
-                ;;
+        11)
+            __C_STD__="c++11"
+            ;;
+        14)
+            __C_STD__="c++14"
+            ;;
+        17)
+            __C_STD__="c++17"
+            ;;
+        20)
+            __C_STD__="c++20"
+            ;;
+        23)
+            __C_STD__="c++23"
+            ;;
+        26)
+            __C_STD__="c++26"
+            ;;
+        *)
+            io_error --color --msgio "--std ${year} is not available for C++ compiler '${__COMPILER__}'; ?:{11,14,17,20,23,26}"
+            return 1
+            ;;
         esac
     else
         case "${year}" in
-            99)
-                __C_STD__="c99"
-                ;;
-            11)
-                __C_STD__="c11"
-                ;;
-            17)
-                __C_STD__="c17"
-                ;;
-            18)
-                __C_STD__="c18"
-                ;;
-            23)
-                __C_STD__="c23"
-                ;;
-            *)
-                io_error --color --msgio "--std ${year} is not available for C compiler '${__COMPILER__}'; ?:{99,11,17,18,23}"
-                return 1
-                ;;
+        99)
+            __C_STD__="c99"
+            ;;
+        11)
+            __C_STD__="c11"
+            ;;
+        17)
+            __C_STD__="c17"
+            ;;
+        18)
+            __C_STD__="c18"
+            ;;
+        23)
+            __C_STD__="c23"
+            ;;
+        *)
+            io_error --color --msgio "--std ${year} is not available for C compiler '${__COMPILER__}'; ?:{99,11,17,18,23}"
+            return 1
+            ;;
         esac
     fi
     return 0
@@ -746,6 +752,8 @@ function resolve_std() {
 #   __C_STD__
 #   __COMPILER__
 #   __EDITOR__
+#   __NASM__
+#   __NASM_CMP__
 #   __EDIT_MODE__
 #   __EDIT_FILE__
 #   __COMPILE_ENABLED__
@@ -762,7 +770,7 @@ function resolve_std() {
 #   __NO__
 # Arguments:
 #   $@: --file/--f <src>..., --static on|off, --std 99|11|14|17|18|20|23|26,
-#       --edit/--e (file), --iofile/--iof, --compile/--cmp (name),
+#       --edit/--e (file), --iofile/--iof, --compile/--cmp (clang|clang++|gcc|g++|cc|nasm),
 #       --offcmp, --dis-ansi, --init (dir|env), --Dbin/--Dlog (path),
 #       --auto (all), --path (path), --bin (name), --vi/--vim
 # Outputs:
@@ -772,189 +780,194 @@ function resolve_std() {
 #######################################
 function parser() {
     io_info --color --msgio "Parser start"
-    while (( $# > 0 )); do
-        case "${1}" in 
-            --file | --f)
+    while (($# > 0)); do
+        case "${1}" in
+        --file | --f)
+            shift
+            if (($# == 0)) || [[ "${1}" == -* ]]; then
+                io_error --color --msgio "At least one actual argument for --file/--f must be provided"
+                return 1
+            fi
+            while (($# > 0)) && [[ "${1}" != -* ]]; do
+                __SRC_FILES__+=("${1}")
                 shift
-                if (( $# == 0 )) || [[ "${1}" == -* ]]; then
-                    io_error --color --msgio "At least one actual argument for --file/--f must be provided"
-                    return 1
-                fi
-                while (( $# > 0 )) && [[ "${1}" != -* ]]; do
-                    __SRC_FILES__+=("${1}")
-                    shift
-                done
+            done
+            ;;
+        --static)
+            if (($# < 2)); then
+                io_error --color --msgio "--static ?, ?:{off/on}"
+                return 1
+            fi
+            shift
+            if [[ "${1}" != "${__ON__}" && "${1}" != "${__OFF__}" ]]; then
+                io_error --color --msgio "--static ?, ?:{off/on}. But you provided ${1}"
+                return 1
+            else
+                __STATIC_LINK__="${1}"
+                shift
+            fi
+            ;;
+        --std)
+            if (($# < 2)); then
+                io_error --color --msgio "--std ?, ?:{99,11,14,17,18,20,23,26}"
+                return 1
+            fi
+            shift
+            case "${1}" in
+            99 | 11 | 14 | 17 | 18 | 20 | 23 | 26)
+                __STD_REQ__="${1}"
                 ;;
-            --static)
-                if (( $# < 2 )); then
-                    io_error --color --msgio "--static ?, ?:{off/on}"
-                    return 1
-                fi
-                shift
-                if [[ "${1}" != "${__ON__}" && "${1}" != "${__OFF__}" ]]; then
-                    io_error --color --msgio "--static ?, ?:{off/on}. But you provided ${1}"
-                    return 1
-                else
-                    __STATIC_LINK__="${1}"
-                    shift
-                fi
-                ;;
-            --std)
-                if (( $# < 2 )); then
-                    io_error --color --msgio "--std ?, ?:{99,11,14,17,18,20,23,26}"
-                    return 1
-                fi
-                shift
-                case "${1}" in
-                    99|11|14|17|18|20|23|26)
-                        __STD_REQ__="${1}"
-                        ;;
-                    *)
-                        io_error --color --msgio "--std ?, ?:{99,11,14,17,18,20,23,26}. But you provided ${1}"
-                        return 1
-                        ;;
-                esac
-                shift
-                ;;
-            --edit | --e)
-                if (( $# >= 2 )) && [[ "${2}" != -* ]]; then
-                    shift
-                    __EDIT_FILE__="${1}"
-                fi
-                __EDIT_MODE__="${__ON__}"
-                shift
-                ;;
-            --iofile | --iof)
-                if [[ ! -d "${__LOG_DIR__}" ]]; then
-                    io_panic --color --msgio "Directory '${__LOG_DIR__}' does not exist; you must create it manually"
-                    return 1
-                fi
-                __IO_LOG_ENABLED__="${__ON__}"
-                echo "" > "${__IO_LOG_FILE__}" # clean last log.
-                shift
-                ;;
-            --help)
-                shift
-                help_doc
-                __PARSE_STATUS__=2
+            *)
+                io_error --color --msgio "--std ?, ?:{99,11,14,17,18,20,23,26}. But you provided ${1}"
                 return 1
                 ;;
-            --compile | --cmp)
-                if (( $# >= 2 )) && [[ "${2}" != -* ]]; then
-                    shift
-                    __COMPILER__="${1}"
-                else
-                    io_warn --color --msgio "--cmp without a compiler name; the default compiler '${__COMPILER__}' is used and we take no responsibility"
+            esac
+            shift
+            ;;
+        --edit | --e)
+            if (($# >= 2)) && [[ "${2}" != -* ]]; then
+                shift
+                __EDIT_FILE__="${1}"
+            fi
+            __EDIT_MODE__="${__ON__}"
+            shift
+            ;;
+        --iofile | --iof)
+            if [[ ! -d "${__LOG_DIR__}" ]]; then
+                io_panic --color --msgio "Directory '${__LOG_DIR__}' does not exist; you must create it manually"
+                return 1
+            fi
+            __IO_LOG_ENABLED__="${__ON__}"
+            echo "" >"${__IO_LOG_FILE__}" # clean last log.
+            shift
+            ;;
+        --help)
+            shift
+            help_doc
+            __PARSE_STATUS__=2
+            return 1
+            ;;
+        --compile | --cmp)
+            if (($# >= 2)) && [[ "${2}" != -* ]]; then
+                shift
+                if [[ "${__NASM__}" = "${1}" ]]; then
+                    io_warn --color --msgio "You have used assembly mode, currently only supports assembler NASM"
+                    io_warn --color --msgio "The script will ignore parameters unrelated to assembly mode"
+                    __NASM_CMP__="${__OK__}"
                 fi
-                shift
-                ;;
-            --offcmp)
-                __COMPILE_ENABLED__="${__OFF__}"
-                shift
-                ;;
-            --dis-ansi)
-                shift
-                ;;
-            --init)
-                shift
-                if (( $# == 0 )) || [[ "${1}" == -* ]]; then
-                    io_error --color --msgio "--init ?, ?:{dir|env}"
+                __COMPILER__="${1}"
+            else
+                io_warn --color --msgio "--cmp without a compiler name; the default compiler '${__COMPILER__}' is used and we take no responsibility"
+            fi
+            shift
+            ;;
+        --offcmp)
+            __COMPILE_ENABLED__="${__OFF__}"
+            shift
+            ;;
+        --dis-ansi)
+            shift
+            ;;
+        --init)
+            shift
+            if (($# == 0)) || [[ "${1}" == -* ]]; then
+                io_error --color --msgio "--init ?, ?:{dir|env}"
+                __PARSE_STATUS__=1
+                return 1
+            fi
+            while (($# > 0)) && [[ "${1}" != -* ]]; do
+                if ! init "${1}"; then
                     __PARSE_STATUS__=1
                     return 1
                 fi
-                while (( $# > 0 )) && [[ "${1}" != -* ]]; do
-                    if ! init "${1}"; then
-                        __PARSE_STATUS__=1
-                        return 1
-                    fi
-                    shift
-                done
-                __PARSE_STATUS__=2
+                shift
+            done
+            __PARSE_STATUS__=2
+            return 1
+            ;;
+        --Dbin)
+            if (($# < 2)) || [[ "${2}" == -* ]]; then
+                io_error --color --msgio "--Dbin ?, ?:{path}"
                 return 1
-                ;;
-            --Dbin)
-                if (( $# < 2 )) || [[ "${2}" == -* ]]; then
-                    io_error --color --msgio "--Dbin ?, ?:{path}"
-                    return 1
-                fi
-                shift
-                if [[ ! -d "${1}" ]]; then
-                    io_panic --color --msgio "Directory '${1}' does not exist; you must create it manually"
-                    return 1
-                fi
-                __BIN_DIR__="${1}"
-                save_config "D_BIN"
-                shift
-                ;;
-            --Dlog)
-                if (( $# < 2 )) || [[ "${2}" == -* ]]; then
-                    io_error --color --msgio "--Dlog ?, ?:{path}"
-                    return 1
-                fi
-                shift
-                if [[ ! -d "${1}" ]]; then
-                    io_panic --color --msgio "Directory '${1}' does not exist; you must create it manually"
-                    return 1
-                fi
-                __LOG_DIR__="${1}"
-                if [[ "${__LOG_DIR__}" = /* ]]; then
-                    __IO_LOG_FILE__="${__LOG_DIR__}/iofile.txt"
-                else
-                    __IO_LOG_FILE__="$(pwd)/${__LOG_DIR__}/iofile.txt"
-                fi
-                if [[ "${__ON__}" == "${__IO_LOG_ENABLED__}" ]]; then
-                    echo "" > "${__IO_LOG_FILE__}" # re-clean after log dir change
-                fi
-                save_config "D_LOG"
-                shift
-                ;;
-            --auto)
-                if (( $# < 2 )); then
-                    io_error --color --msgio "--auto ?, ?:{all}"
-                    return 1
-                fi
-                shift
-                if [[ "${1}" != "all" ]]; then
-                    io_error --color --msgio "--auto ?, ?:{all}. But you provided ${1}"
-                    return 1
-                fi
-                __AUTO_MODE__="${1}"
-                shift
-                ;;
-            --path)
-                if (( $# < 2 )); then
-                    io_error --color --msgio "--path ?, ?:{path}"
-                    return 1
-                fi
-                shift
-                if [[ ! -d "${1}" ]]; then
-                    io_panic --color --msgio "Directory '${1}' does not exist; you must create it manually"
-                    return 1
-                fi
-                __SEARCH_PATH__="${1%/}"
-                shift
-                ;;
-            --bin)
-                if (( $# < 2 )); then
-                    io_error --color --msgio "--bin ?, ?:{name}"
-                    return 1
-                fi
-                shift
-                __BIN_NAME__="${1}"
-                shift
-                ;;
-            --vim)
-                shift
-                __EDITOR__="vim"
-                ;;
-            --vi)
-                shift
-                __EDITOR__="vi"
-                ;;
-            *)
-                io_panic --color --msgio "Unknown parameter :("
-                __PARSE_STATUS__=1
+            fi
+            shift
+            if [[ ! -d "${1}" ]]; then
+                io_panic --color --msgio "Directory '${1}' does not exist; you must create it manually"
                 return 1
+            fi
+            __BIN_DIR__="${1}"
+            save_config "D_BIN"
+            shift
+            ;;
+        --Dlog)
+            if (($# < 2)) || [[ "${2}" == -* ]]; then
+                io_error --color --msgio "--Dlog ?, ?:{path}"
+                return 1
+            fi
+            shift
+            if [[ ! -d "${1}" ]]; then
+                io_panic --color --msgio "Directory '${1}' does not exist; you must create it manually"
+                return 1
+            fi
+            __LOG_DIR__="${1}"
+            if [[ "${__LOG_DIR__}" = /* ]]; then
+                __IO_LOG_FILE__="${__LOG_DIR__}/iofile.txt"
+            else
+                __IO_LOG_FILE__="$(pwd)/${__LOG_DIR__}/iofile.txt"
+            fi
+            if [[ "${__ON__}" == "${__IO_LOG_ENABLED__}" ]]; then
+                echo "" >"${__IO_LOG_FILE__}" # re-clean after log dir change
+            fi
+            save_config "D_LOG"
+            shift
+            ;;
+        --auto)
+            if (($# < 2)); then
+                io_error --color --msgio "--auto ?, ?:{all}"
+                return 1
+            fi
+            shift
+            if [[ "${1}" != "all" ]]; then
+                io_error --color --msgio "--auto ?, ?:{all}. But you provided ${1}"
+                return 1
+            fi
+            __AUTO_MODE__="${1}"
+            shift
+            ;;
+        --path)
+            if (($# < 2)); then
+                io_error --color --msgio "--path ?, ?:{path}"
+                return 1
+            fi
+            shift
+            if [[ ! -d "${1}" ]]; then
+                io_panic --color --msgio "Directory '${1}' does not exist; you must create it manually"
+                return 1
+            fi
+            __SEARCH_PATH__="${1%/}"
+            shift
+            ;;
+        --bin)
+            if (($# < 2)); then
+                io_error --color --msgio "--bin ?, ?:{name}"
+                return 1
+            fi
+            shift
+            __BIN_NAME__="${1}"
+            shift
+            ;;
+        --vim)
+            shift
+            __EDITOR__="vim"
+            ;;
+        --vi)
+            shift
+            __EDITOR__="vi"
+            ;;
+        *)
+            io_panic --color --msgio "Unknown parameter :("
+            __PARSE_STATUS__=1
+            return 1
             ;;
         esac
     done
@@ -962,32 +975,32 @@ function parser() {
     local has_auto=0 has_path=0
     [[ "${__NULL__}" != "${__AUTO_MODE__}" ]] && has_auto=1
     [[ "${__NULL__}" != "${__SEARCH_PATH__}" ]] && has_path=1
-    if (( has_auto != has_path )); then
+    if ((has_auto != has_path)); then
         io_error --color --msgio "Incomplete parameter pattern: '--auto <cmd> --path <path>' must be used together"
         __PARSE_STATUS__=1
         return 1
     fi
 
-    if (( has_auto == 1 )) && (( ${#__SRC_FILES__} > 0 )); then
+    if ((has_auto == 1)) && ((${#__SRC_FILES__} > 0)); then
         io_panic --color --msgio "Conflicting parameter pattern: '--file <src>...' and '--auto all --path <path>'; choose one"
         __PARSE_STATUS__=1
         return 1
     fi
 
-    if (( has_auto == 1 )); then
+    if ((has_auto == 1)); then
         if ! auto_collect; then
             __PARSE_STATUS__=1
             return 1
         fi
     fi
 
-    if [[ "${__OFF__}" == "${__COMPILE_ENABLED__}" ]] && (( ${#__SRC_FILES__} > 0 )); then
+    if [[ "${__OFF__}" == "${__COMPILE_ENABLED__}" ]] && ((${#__SRC_FILES__} > 0)); then
         io_panic --color --msgio "Conflicting parameter pattern: '--file <src>...' (compile mode) and '--offcmp' (suppress compile); choose one"
         __PARSE_STATUS__=1
         return 1
     fi
 
-    if [[ "${__ON__}" == "${__COMPILE_ENABLED__}" ]] && (( ${#__SRC_FILES__} == 0 )); then
+    if [[ "${__ON__}" == "${__COMPILE_ENABLED__}" ]] && ((${#__SRC_FILES__} == 0)); then
         io_error --color --msgio "You must provide a compilable C file :( !"
         __PARSE_STATUS__=1
         return 1
@@ -995,7 +1008,7 @@ function parser() {
 
     if [[ "${__ON__}" == "${__EDIT_MODE__}" ]]; then
         if [[ "${__NULL__}" == "${__EDIT_FILE__}" ]]; then
-            if (( ${#__SRC_FILES__} == 0 )); then
+            if ((${#__SRC_FILES__} == 0)); then
                 io_error --color --msgio "--edit without <file> requires --file sources"
                 __PARSE_STATUS__=1
                 return 1
@@ -1027,6 +1040,69 @@ function parser() {
     io_done --color --msgio "Edit file       : ${__EDIT_FILE__}"
 
     __PARSE_STATUS__=0
+}
+
+#######################################
+# Verify that the binary output directory exists before any build starts.
+# Globals:
+#   __BIN_DIR__
+# Arguments:
+#   None
+# Outputs:
+#   Writes status messages to stdout.
+# Returns:
+#   0 when the directory is usable, 1 when it is missing.
+#######################################
+function initcheck() {
+    io_info --color --msgio "Initializing check"
+    if [[ ! -d "${__BIN_DIR__}" ]]; then
+        io_panic --color --msgio "Directory '${__BIN_DIR__}' does not exist; you must create it manually"
+        return 1
+    fi
+    io_done --color --msgio "Approved"
+    return 0
+}
+
+#######################################
+# Assemble the first source with NASM (elf64), link it and run the binary.
+# Globals:
+#   __SRC_FILES__
+#   __BIN_DIR__
+#   __NASM_BIN__
+# Arguments:
+#   None
+# Outputs:
+#   Writes progress messages and the assembled program's output to stdout.
+# Returns:
+#   0 on success, 1 on missing source, failed initcheck, or link failure.
+#######################################
+function asmc() {
+    io_info --color --msgio "You are currently using assembly mode"
+
+    local asmf="${__SRC_FILES__[0]}"
+    if [[ ! -f "${asmf}" ]]; then
+        io_panic --color --msgio "You need to specify the assembly file"
+        return 1
+    fi
+
+    if ! initcheck; then
+        return 1
+    fi
+
+    local tmp="${__NASM_BIN__}.o"
+    local ret
+
+    nasm -f elf64 "${asmf}" -o "${__BIN_DIR__}/${tmp}"
+
+    ld "${__BIN_DIR__}/${tmp}" -o "${__BIN_DIR__}/${__NASM_BIN__}"
+
+    ret=$?
+    if [[ $ret != 0 ]]; then
+        return 1
+    fi
+
+    "${__BIN_DIR__}/${__NASM_BIN__}"
+    return 0
 }
 
 #######################################
@@ -1066,8 +1142,7 @@ function runc() {
 
     io_info --color --msgio "Running compile ..."
 
-    if [[ ! -d "${__BIN_DIR__}" ]]; then
-        io_panic --color --msgio "Directory '${__BIN_DIR__}' does not exist; you must create it manually"
+    if ! initcheck; then
         return 1
     fi
 
@@ -1101,9 +1176,11 @@ function runc() {
 }
 
 #######################################
-# Parse arguments, then compile and run the sources.
+# Parse arguments, then assemble (NASM) or compile and run the sources.
 # Globals:
 #   __PARSE_STATUS__
+#   __NASM_CMP__
+#   __OK__
 # Arguments:
 #   $@: program options forwarded to parser.
 # Outputs:
@@ -1114,7 +1191,7 @@ function runc() {
 function main() {
     load_config
 
-    if (( $# == 0 )); then
+    if (($# == 0)); then
         io_panic --color --msgio "You must provide at least one parameter"
         io_continue --color "red" --msgio "You can run 'bash runc.sh --help' to get more help"
         return 1
@@ -1130,6 +1207,11 @@ function main() {
     if [[ $__PARSE_STATUS__ -ne 0 ]]; then
         io_error --color --msgio "Current configuration is not compilable"
         return 1
+    fi
+
+    if [[ "${__OK__}" == "${__NASM_CMP__}" ]]; then
+        asmc
+        return 0
     fi
 
     runc
