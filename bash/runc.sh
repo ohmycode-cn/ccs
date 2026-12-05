@@ -9,16 +9,17 @@
 # * License    : MIT (see LICENSE for the additional terms)
 # * Description:
 # *   A quick edit/compile helper for a single C/C++ source file, or for
-# *   a small set of files. The output binary is always `pubbin` ("Public
-# *   Binary"), written to `bin/ccs/` at the project root; logs go to
-# *   `log/ccs/`. The script never creates these directories: if one is
-# *   absent, you must create it manually. ANSI highlighting is disabled
+# *   a small set of files, or for a NASM assembly source. The output
+# *   binary is `pubbin` ("Public Binary") for C/C++ builds and `asmbin`
+# *   for assembly builds, written to `bin/ccs/` at the project root; logs
+# *   go to `log/ccs/`. The script never creates these directories: if one
+# *   is absent, you must create it manually. ANSI highlighting is disabled
 # *   by default so that logs stay traceable. To keep the calling shell
 # *   clean, everything runs in a subshell, and the script always ends
 # *   with `exit 0`, no matter whether the compiled program succeeds.
 # *****************************************************************************
 
-# Compile C source files with the selected compiler and run the resulting binary.
+# Compile C/C++ sources, or assemble a NASM source, then run the resulting binary.
 
 if [[ "${0}" != "${BASH_SOURCE[0]}" ]]; then
     echo -e "ERROR: Usage: bash runc.sh [flag] (options)"
@@ -31,6 +32,7 @@ fi
 # Define readonly constants
 
 __NASM__="nasm"
+__LD__="ld"
 __NULL__="null"
 __OFF__="off"
 __ON__="on"
@@ -774,7 +776,8 @@ function resolve_std() {
 #       --offcmp, --dis-ansi, --init (dir|env), --Dbin/--Dlog (path),
 #       --auto (all), --path (path), --bin (name), --vi/--vim
 # Outputs:
-#   Writes status and error messages to stdout.
+#   Writes status and error messages to stdout. Skips std resolution
+#   when assembly mode is selected.
 # Returns:
 #   0 on success, 1 on invalid arguments.
 #######################################
@@ -1030,9 +1033,11 @@ function parser() {
         fi
     fi
 
-    if ! resolve_std; then
-        __PARSE_STATUS__=1
-        return 1
+    if [[ "${__OK__}" != "${__NASM_CMP__}" ]]; then
+        if ! resolve_std; then
+            __PARSE_STATUS__=1
+            return 1
+        fi
     fi
 
     io_info --color --msgio "Current compiler: ${__COMPILER__}"
@@ -1069,12 +1074,15 @@ function initcheck() {
 #   __SRC_FILES__
 #   __BIN_DIR__
 #   __NASM_BIN__
+#   __NASM__
+#   __LD__
 # Arguments:
 #   None
 # Outputs:
 #   Writes progress messages and the assembled program's output to stdout.
 # Returns:
-#   0 on success, 1 on missing source, failed initcheck, or link failure.
+#   0 on success, 1 on missing source, failed initcheck, assemble failure,
+#   or link failure.
 #######################################
 function asmc() {
     io_info --color --msgio "You are currently using assembly mode"
@@ -1092,12 +1100,15 @@ function asmc() {
     local tmp="${__NASM_BIN__}.o"
     local ret
 
-    nasm -f elf64 "${asmf}" -o "${__BIN_DIR__}/${tmp}"
-
-    ld "${__BIN_DIR__}/${tmp}" -o "${__BIN_DIR__}/${__NASM_BIN__}"
-
+    "${__NASM__}" -f elf64 "${asmf}" -o "${__BIN_DIR__}/${tmp}"
     ret=$?
-    if [[ $ret != 0 ]]; then
+    if ((ret != 0)); then
+        return 1
+    fi
+
+    "${__LD__}" "${__BIN_DIR__}/${tmp}" -o "${__BIN_DIR__}/${__NASM_BIN__}"
+    ret=$?
+    if ((ret != 0)); then
         return 1
     fi
 
